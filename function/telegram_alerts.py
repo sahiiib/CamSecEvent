@@ -4,6 +4,7 @@ import json
 import logging
 import os
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 
 LOGGER = logging.getLogger(__name__)
 GROUP_TITLE = os.getenv("GOGOL_TELEGRAM_GROUP_TITLE", "gogol-eds-security")
@@ -18,6 +19,36 @@ class TelegramAlerts:
             "Owner": os.getenv("GOGOL_TELEGRAM_OWNER_ID"),
             "IT": os.getenv("GOGOL_TELEGRAM_ALI_ID"),
         }
+
+    def deliver(self, chat_id, message):
+        """Detailed final-report transport; never return a user's read receipt."""
+        if not self.token or not chat_id:
+            return {'status': 'not_configured', 'reason': 'missing_token_or_destination'}
+        try:
+            request = Request(f'https://api.telegram.org/bot{self.token}/sendMessage',
+                              data=json.dumps({'chat_id': chat_id, 'text': message}).encode(),
+                              headers={'Content-Type': 'application/json'})
+            try:
+                with urlopen(request, timeout=3) as reply:
+                    data = json.load(reply)
+            except HTTPError as error:
+                with error:
+                    data = json.load(error)
+            if isinstance(data, dict) and data.get('ok') is True:
+                result = data.get('result')
+                if isinstance(result, dict) and type(result.get('message_id')) is int:
+                    return {'status': 'accepted', 'message_id': result['message_id']}
+            if isinstance(data, dict) and data.get('ok') is False:
+                code = data.get('error_code')
+                if type(code) is int:
+                    retry = (data.get('parameters') or {}).get('retry_after', 30)
+                    retry = max(1, min(retry, 3600)) if type(retry) is int else 30
+                    return {'status': 'retry' if code == 429 or code >= 500 else 'failed',
+                            'error_code': code, 'retry_after': retry}
+        except (OSError, ValueError, TypeError, AttributeError) as error:
+            # The request may already have arrived. Do not repeat an ambiguous send.
+            return {'status': 'uncertain', 'error_type': type(error).__name__}
+        return {'status': 'uncertain', 'reason': 'invalid_telegram_response'}
 
     def call(self, method, payload):
         if not self.token:

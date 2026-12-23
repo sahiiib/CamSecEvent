@@ -7,3 +7,8 @@ __pycache__/
 *.mp4
 *.pem
 *.key
+
+# Private deployment inputs, backup archives and raw evidence
+*.private*
+*.dump
+*.tar.gz

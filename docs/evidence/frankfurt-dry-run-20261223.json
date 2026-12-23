@@ -1,0 +1,151 @@
+{
+  "recorded_at": "2026-12-23T16:53:23.407265+00:00",
+  "region": "eu-central-1",
+  "evidence": {
+    "empty-worker.safe.json": {
+      "status": "idle"
+    },
+    "intake-final.safe.json": {
+      "functionName": "gogol-event-intake-dry-run",
+      "functionArn": "acs:fc:eu-central-1:REDACTED_ACCOUNT:functions/gogol-event-intake-dry-run/dry-run",
+      "handler": "index.handler",
+      "runtime": "python3.10",
+      "timeout": 15,
+      "instanceConcurrency": null,
+      "codeChecksum": "11188110064335862089",
+      "state": null,
+      "vpcConfig": {
+        "anytunnelViaENI": null,
+        "role": null,
+        "securityGroupId": "REDACTED_FC_SECURITY_GROUP",
+        "vSwitchIds": [
+          "REDACTED_VSWITCH"
+        ],
+        "vpcId": "REDACTED_VPC"
+      },
+      "logConfig": {
+        "enableInstanceMetrics": false,
+        "enableLlmMetrics": null,
+        "enableRequestMetrics": false,
+        "logBeginRule": "DefaultRegex",
+        "logstore": "function-logs",
+        "project": "camsecevent-dryrun-REDACTED_ACCOUNT-euc1"
+      },
+      "alias": {
+        "additionalVersionWeight": {},
+        "aliasName": "dry-run",
+        "createdTime": "2026-12-23T16:51:58Z",
+        "description": "Pinned dry-run release",
+        "lastModifiedTime": "2026-12-23T16:51:58Z",
+        "versionId": "1"
+      },
+      "concurrency": {
+        "functionArn": "acs:fc:eu-central-1:REDACTED_ACCOUNT:functions/gogol-event-intake-dry-run",
+        "reservedConcurrency": 2
+      },
+      "triggers": {
+        "triggers": []
+      },
+      "dry_run": true,
+      "role": "acs:ram::REDACTED_ACCOUNT:role/camseceventdryrunrole",
+      "cpu": 0.35,
+      "memorySize": 512,
+      "flags": {
+        "EDS_STOP_ENABLED": "false",
+        "EDS_UNBIND_ENABLED": "false",
+        "GOGOL_TELEGRAM_SETUP_ENABLED": "false"
+      },
+      "database_role": "camsec_intake"
+    },
+    "intake-version.safe.json": {
+      "createdTime": "2026-12-23T16:51:57Z",
+      "description": "Dry run; TLS PostgreSQL preflight passed; no EDS tests",
+      "lastModifiedTime": "2026-12-23T16:51:57Z",
+      "versionId": "1"
+    },
+    "probe-intake.safe.json": {
+      "can_create": false,
+      "can_delete": false,
+      "can_insert": true,
+      "can_read": true,
+      "can_update": false,
+      "database": "camsecevent",
+      "event_count": 0,
+      "role": "camsec_intake",
+      "status": "database_preflight_ok",
+      "tls": true,
+      "tls_version": "TLSv1.3"
+    },
+    "probe-worker.safe.json": {
+      "can_create": false,
+      "can_delete": false,
+      "can_insert": false,
+      "can_read": true,
+      "can_update": true,
+      "database": "camsecevent",
+      "event_count": 0,
+      "role": "camsec_worker",
+      "status": "database_preflight_ok",
+      "tls": true,
+      "tls_version": "TLSv1.3"
+    },
+    "worker-final.safe.json": {
+      "functionName": "gogol-event-worker-dry-run",
+      "functionArn": "acs:fc:eu-central-1:REDACTED_ACCOUNT:functions/gogol-event-worker-dry-run/dry-run",
+      "handler": "worker.handler",
+      "runtime": "python3.10",
+      "timeout": 150,
+      "instanceConcurrency": null,
+      "codeChecksum": "11188110064335862089",
+      "state": null,
+      "vpcConfig": {
+        "anytunnelViaENI": null,
+        "role": null,
+        "securityGroupId": "REDACTED_FC_SECURITY_GROUP",
+        "vSwitchIds": [
+          "REDACTED_VSWITCH"
+        ],
+        "vpcId": "REDACTED_VPC"
+      },
+      "logConfig": {
+        "enableInstanceMetrics": false,
+        "enableLlmMetrics": null,
+        "enableRequestMetrics": false,
+        "logBeginRule": "DefaultRegex",
+        "logstore": "function-logs",
+        "project": "camsecevent-dryrun-REDACTED_ACCOUNT-euc1"
+      },
+      "alias": {
+        "additionalVersionWeight": {},
+        "aliasName": "dry-run",
+        "createdTime": "2026-12-23T16:50:28Z",
+        "description": "Pinned dry-run release",
+        "lastModifiedTime": "2026-12-23T16:50:28Z",
+        "versionId": "1"
+      },
+      "concurrency": {
+        "functionArn": "acs:fc:eu-central-1:REDACTED_ACCOUNT:functions/gogol-event-worker-dry-run",
+        "reservedConcurrency": 2
+      },
+      "triggers": {
+        "triggers": []
+      },
+      "dry_run": true,
+      "role": "acs:ram::REDACTED_ACCOUNT:role/camseceventdryrunrole",
+      "cpu": 0.35,
+      "memorySize": 512,
+      "flags": {
+        "EDS_STOP_ENABLED": "false",
+        "EDS_UNBIND_ENABLED": "false",
+        "GOGOL_TELEGRAM_SETUP_ENABLED": "false"
+      },
+      "database_role": "camsec_worker"
+    },
+    "worker-version.safe.json": {
+      "createdTime": "2026-12-23T16:50:27Z",
+      "description": "Dry run; TLS PostgreSQL preflight passed; no EDS tests",
+      "lastModifiedTime": "2026-12-23T16:50:27Z",
+      "versionId": "1"
+    }
+  }
+}

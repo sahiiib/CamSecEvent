@@ -1,2 +1,4 @@
 alibabacloud_ecd20200930==5.14.0
 alibabacloud_tea_openapi==0.4.8
+psycopg[binary]==3.3.11
+alibabacloud_fc20230330==4.8.5

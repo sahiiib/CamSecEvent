@@ -1,0 +1,91 @@
+{
+  "date_utc": "2026-12-23",
+  "scope": "manual HTTPS intake, sequential Stop-only tests; Aqara off",
+  "trials": [
+    {
+      "target_label": "test-desktop-1",
+      "http_status": 202,
+      "status": "succeeded",
+      "attempts": 1,
+      "stop_actions": 1,
+      "verified": true,
+      "receipt_to_finish_seconds": 32.017968,
+      "finished_at": "2026-12-23T20:50:11.576155+00:00",
+      "initial_state": "Running",
+      "final_state": "Stopped",
+      "assignments_unchanged": true,
+      "telegram": {
+        "IT": "accepted",
+        "Owner": "accepted",
+        "Group": "accepted"
+      }
+    },
+    {
+      "target_label": "test-desktop-2",
+      "http_status": 202,
+      "status": "succeeded",
+      "attempts": 1,
+      "stop_actions": 1,
+      "verified": true,
+      "receipt_to_finish_seconds": 26.646831,
+      "finished_at": "2026-12-23T20:53:32.44067+00:00",
+      "initial_state": "Running",
+      "final_state": "Stopped",
+      "assignments_unchanged": true,
+      "telegram": {
+        "IT": "accepted",
+        "Owner": "accepted",
+        "Group": "accepted"
+      }
+    }
+  ],
+  "rollback": {
+    "temporary_role_attached_policies": 0,
+    "dry_run_alias_version": "1",
+    "stop_enabled": false,
+    "unbind_enabled": false,
+    "setup_enabled": false,
+    "recovery_timer": "restored to one-minute dry-run timer",
+    "ifttt": "disconnected",
+    "desktop_states": [
+      "Stopped",
+      "Stopped"
+    ],
+    "assignments_unchanged": true
+  },
+  "local_backup_verified": true,
+  "previous_application_database_touched": false,
+  "post_rollback_monitor": {
+    "restoration_completed_at": "2026-12-23T20:54:00Z",
+    "duration_seconds": 325.832978,
+    "samples": [
+      {
+        "utc": "2026-12-23T20:55:50.853744+00:00",
+        "events": 7,
+        "event_backlog": 0,
+        "notification_backlog": 0
+      },
+      {
+        "utc": "2026-12-23T20:56:36.432855+00:00",
+        "events": 7,
+        "event_backlog": 0,
+        "notification_backlog": 0
+      },
+      {
+        "utc": "2026-12-23T20:58:22.814649+00:00",
+        "events": 7,
+        "event_backlog": 0,
+        "notification_backlog": 0
+      },
+      {
+        "utc": "2026-12-23T20:59:25.832978+00:00",
+        "events": 7,
+        "event_backlog": 0,
+        "notification_backlog": 0
+      }
+    ],
+    "new_events": 0,
+    "cloud_readback_at": "2026-12-23T20:58:46.783968+00:00",
+    "cloud_readback_scope": "empty temporary role policies, original function environments/roles, dry-run trigger qualifiers, both Stopped with unchanged users"
+  }
+}

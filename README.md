@@ -10,7 +10,8 @@ CamSecEvent is a security automation project for the entrance of the Gogol compa
 | Camera-triggered EDS stop and user unbind | Verified on two Singapore test desktops through the n8n pilot path |
 | Telegram text updates | Verified in a private group and direct IT messages |
 | Android export detection and OSS video upload | Verified after a manual Aqara download and manual entry of a presigned upload URL |
-| Direct IFTTT to Function Compute | Target design. Requires an end-to-end test |
+| Direct IFTTT to Function Compute | [One real event passed in Frankfurt Dry Run](docs/real-ifttt-dry-run-20261223.md), including durable processing and Telegram reports |
+| Direct intake / worker Stop-only | [Both approved test desktops passed](docs/stop-only-preflight-20261223.md); Dry Run restored, temporary permission removed |
 | Automatic clip download, event matching, and URL issuance | Pending |
 
 The pilot source uses deploy-time desktop IDs and Telegram destinations. Start with Dry Run when installing it in a new account.
@@ -19,3 +20,16 @@ The pilot source uses deploy-time desktop IDs and Telegram destinations. Start w
 - [Deployment and upload pilot](docs/deployment.md)
 - [Test results and troubleshooting](docs/test-results.md)
 - [Operations and handover](docs/operations.md)
+- [Direct webhook migration: stage 1](docs/direct-webhook-migration.md)
+
+- [Direct IFTTT event contract v1](docs/direct-event-contract.md)
+
+- [Durable intake and private worker (stage 3)](docs/durable-processing.md)
+
+- [Duplicate deliveries and concurrent events (stage 4)](docs/event-concurrency.md)
+
+- [Verified EDS results and durable Telegram reports (stage 5)](docs/results-and-telegram.md)
+
+- [Dry Run deployment and direct IFTTT test plan (stage 6, historical plan)](docs/dry-run-deployment-plan.md)
+
+Current state after the controlled Stop-only tests: both Functions are back in Dry Run, IFTTT is disconnected, and Aqara remains off. The old n8n workflow is inactive. Unbind and unattended video automation are not production-ready.

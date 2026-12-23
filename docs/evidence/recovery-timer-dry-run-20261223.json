@@ -1,0 +1,136 @@
+{
+  "preflight": {
+    "region": "eu-central-1",
+    "flags_false": true,
+    "aliases": {
+      "intake": "1",
+      "worker": "1"
+    },
+    "eds_explicit_deny": true
+  },
+  "baseline": {
+    "connection": {
+      "database": "camsecevent",
+      "read_only": "on",
+      "role": "camsec_worker",
+      "tls": true
+    },
+    "backlog": {
+      "events": 0,
+      "notifications": 0
+    },
+    "status_counts": [
+      {
+        "count": 2,
+        "status": "dry_run"
+      },
+      {
+        "count": 1,
+        "status": "duplicate"
+      }
+    ]
+  },
+  "receipt": {
+    "http_status": 202,
+    "http_seconds": 3.454,
+    "receipt": {
+      "status": "accepted",
+      "event_id": "122cf511-2d10-4d42-a62a-e4bbfc70d645",
+      "received_at": "2026-12-23T19:18:11.538887+00:00",
+      "deadline_at": "2026-12-23T19:21:11.538887+00:00",
+      "canonical_event_id": "122cf511-2d10-4d42-a62a-e4bbfc70d645",
+      "disposition": "queued"
+    }
+  },
+  "timer-enable-time": {
+    "utc": "2026-12-23T19:18:13.026235+00:00"
+  },
+  "no-wake-version": {
+    "versionId": "2"
+  },
+  "acceptance": {
+    "event_id": "122cf511-2d10-4d42-a62a-e4bbfc70d645",
+    "status": "dry_run",
+    "attempts": 1,
+    "received_at": "2026-12-23 19:18:11.538887+00:00",
+    "started_at": "2026-12-23 19:18:15.740127+00:00",
+    "finished_at": "2026-12-23 19:18:15.751031+00:00",
+    "receipt_to_finish_seconds": 4.212144,
+    "eds_actions": [],
+    "verified": false,
+    "backlog": {
+      "events": 0,
+      "notifications": 0
+    },
+    "connection": {
+      "database": "camsecevent",
+      "read_only": "on",
+      "role": "camsec_worker",
+      "tls": true
+    },
+    "notifications": [
+      {
+        "recipient": "Group",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 76,
+          "status": "accepted"
+        }
+      },
+      {
+        "recipient": "Owner",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 77,
+          "status": "accepted"
+        }
+      },
+      {
+        "recipient": "IT",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 78,
+          "status": "accepted"
+        }
+      }
+    ],
+    "report_text_verified": true,
+    "pending_before_timer": true,
+    "verification_recorded": false,
+    "processing_started_count": 1,
+    "notification_attempt_count": 3
+  },
+  "final-state": {
+    "intake": {
+      "handler": "index.handler",
+      "checksum": "11188110064335862089",
+      "environment_unchanged": true,
+      "alias_version": "1"
+    },
+    "worker": {
+      "handler": "worker.handler",
+      "checksum": "11188110064335862089",
+      "environment_unchanged": true,
+      "alias_version": "1"
+    },
+    "timer": {
+      "triggerName": "queue-recovery-dry-run",
+      "triggerType": "timer",
+      "qualifier": "dry-run",
+      "triggerConfig": "{\"payload\":\"camsecevent-recovery-dry-run\",\"cronExpression\":\"@every 1m\",\"enable\":false}"
+    }
+  },
+  "scope": {
+    "synthetic_lost_wake_only": true,
+    "eds_calls": 0,
+    "aqara_activated": false,
+    "ifttt_connected_by_test": false,
+    "ifttt_found_connected_then_disconnected": true,
+    "ifttt_telegram_retained": true,
+    "legacy_n8n_state": "unverified_login_required",
+    "old_application_database_touched": false
+  }
+}

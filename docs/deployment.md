@@ -1,22 +1,45 @@
 # Deployment
 
+The direct Frankfurt intake/worker deployment is active in Dry Run. PostgreSQL stores events and outcome reports; the old n8n workflow is inactive. After the authorized manual Stop-only trials, IFTTT is disconnected and Aqara remains off. See [current results and rollback](stop-only-preflight-20261223.md), [Frankfurt deployment](frankfurt-dry-run-deployment.md), and the [historical stage-6 plan](dry-run-deployment-plan.md).
+
+The Singapore/n8n instructions below document the original pilot, not the current deployment procedure. Never restore its live flags blindly. The owner retains IFTTT's Telegram action as a trigger notification; verified completion comes from Function Compute.
+
 ## Aqara and IFTTT
 
 1. In Aqara Home, associate the camera with its home and verify remote notifications. In Signal Management, select **Unknown face detected** for the Gogol automation. Register authorized faces with the designated operator.
 2. Bind the Gogol applet to that signal. The original motion-detection template was repurposed during the pilot, so check the Aqara-side signal and validate against familiar faces and movement without a face.
 3. For the verified pilot, forward the IFTTT event to the n8n webhook and have the HTTP Request node call Function Compute. To test the proposed direct route, use IFTTT Webhooks **Make a web request** with the Function Compute HTTPS URL, POST, application/json, and an Authorization header with the configured Bearer token.
-4. Use this request body for the camera action.
+4. The historical n8n pilot uses this command body when calling Function Compute.
 
 ```json
 {"action":"stop-test-desktop","source":"gogol"}
 ```
 
+The direct intake also accepts the [direct event contract v1](direct-event-contract.md).
+The Frankfurt deployment accepts v1. IFTTT already points directly to its authenticated HTTPS trigger; reconnect only in the next approved test window.
+
+The [stage-4 concurrency candidate](event-concurrency.md) retains v1 and supports an
+optional v2 source-event ID. Do not switch IFTTT to v2 until a genuine stable occurrence
+ID is available. Apply migrations 002 and 003 after 001 before using this code;
+these migrations are installed in the dedicated Frankfurt database.
+[Stage 5 result and notification prerequisites](results-and-telegram.md) describe new
+table permissions, per-recipient reporting and success verification.
+
 ## Function Compute and RAM
 
-Create a Singapore Event Function with the Python 3.10 runtime used by the pilot, handler `index.handler`, and an HTTPS POST trigger protected with **Opaque Bearer Authentication**. Package `function/index.py` and `function/telegram_alerts.py` at the root of the deployment ZIP. Install from `function/requirements.txt` into the ZIP staging directory in a Linux environment matching the Function Compute runtime and architecture. The combined-stop pilot used a 150-second function timeout and a roughly 90-second EDS state-check loop.
+Before replacing the pilot deployment, follow the
+[stage 1 backup and configuration procedure](direct-webhook-migration.md).
+The repository already uses environment-based desktop targets, while the reviewed
+pilot deployment uses fixed IDs. Prepare code and environment together; do not deploy
+with the old environment alone. A sanitized reference is provided in
+[`function/deployment.env.example`](../function/deployment.env.example).
+
+Create a Singapore Event Function with the Python 3.10 runtime used by the pilot, handler `index.handler`, and an HTTPS POST trigger protected with **Opaque Bearer Authentication**. The current architecture requires separate intake/worker functions and a durable PostgreSQL store; follow [stage 3 prerequisites](durable-processing.md) before deployment. Package all `function/*.py` files at the root of the deployment ZIP. Install from `function/requirements.txt` into the ZIP staging directory in a Linux environment matching the Function Compute runtime and architecture. The combined-stop pilot used a 150-second function timeout and a roughly 90-second EDS state-check loop.
 
 | Variable | Purpose |
 |---|---|
+| `EVENT_DATABASE_URL` | Private durable PostgreSQL connection string; required for receipt and worker |
+| `EVENT_WORKER_FUNCTION`, `EVENT_WORKER_QUALIFIER` | Private worker name and reviewed alias/version for Async dispatch |
 | `EDS_PRIMARY_DESKTOP_ID` | Approved Singapore test desktop for Stop-only or combined mode |
 | `EDS_SECONDARY_DESKTOP_ID` | Second distinct approved Singapore test desktop for combined mode |
 | `EDS_STOP_ENABLED` | Set to `true` to enable cloud changes after Dry Run |

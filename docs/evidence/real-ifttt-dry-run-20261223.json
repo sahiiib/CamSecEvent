@@ -1,0 +1,242 @@
+{
+  "preflight": {
+    "region": "eu-central-1",
+    "flags_false": true,
+    "aliases": {
+      "intake": "1",
+      "worker": "1"
+    },
+    "eds_explicit_deny": true
+  },
+  "baseline": {
+    "connection": {
+      "database": "camsecevent",
+      "read_only": "on",
+      "role": "camsec_worker",
+      "tls": true
+    },
+    "backlog": {
+      "events": 0,
+      "notifications": 0
+    },
+    "status_counts": [
+      {
+        "count": 3,
+        "status": "dry_run"
+      },
+      {
+        "count": 1,
+        "status": "duplicate"
+      }
+    ],
+    "totals": {
+      "events": 4,
+      "last_received_at": "2026-12-23 19:18:11.538887+00:00",
+      "notification_attempts": 9,
+      "notifications": 9
+    },
+    "observed_at": "2026-12-23T19:51:57.783508+00:00",
+    "events": [
+      {
+        "event_id": "31c18334-ff09-4f7a-a967-87ba5c40359d",
+        "received_at": "2026-12-23 18:30:17.588485+00:00",
+        "status": "dry_run",
+        "attempts": 1,
+        "finished_at": "2026-12-23 18:30:22.131124+00:00"
+      },
+      {
+        "event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "received_at": "2026-12-23 19:02:40.209484+00:00",
+        "status": "dry_run",
+        "attempts": 1,
+        "finished_at": "2026-12-23 19:02:44.163897+00:00"
+      },
+      {
+        "event_id": "98011e4c-d674-4106-8821-02f9c76a1036",
+        "received_at": "2026-12-23 19:03:19.136208+00:00",
+        "status": "duplicate",
+        "attempts": 0,
+        "finished_at": "2026-12-23 19:03:19.136209+00:00"
+      },
+      {
+        "event_id": "122cf511-2d10-4d42-a62a-e4bbfc70d645",
+        "received_at": "2026-12-23 19:18:11.538887+00:00",
+        "status": "dry_run",
+        "attempts": 1,
+        "finished_at": "2026-12-23 19:18:15.751031+00:00"
+      }
+    ]
+  },
+  "acceptance": {
+    "event_id": "06bab2d4-45ff-4d3a-a5a9-c4ddaa6c11ae",
+    "status": "dry_run",
+    "attempts": 1,
+    "received_at": "2026-12-23 19:53:35.379987+00:00",
+    "started_at": "2026-12-23 19:53:36.214522+00:00",
+    "finished_at": "2026-12-23 19:53:36.221111+00:00",
+    "payload": {
+      "camera": "Gogol",
+      "event_type": "unknown_face_detected",
+      "reported_at": "December 23, 2026 at 11:53PM",
+      "schema_version": 1,
+      "source": "aqara_ifttt"
+    },
+    "receipt_to_finish_seconds": 0.841124,
+    "eds_actions": [],
+    "verified": false,
+    "verification_recorded": false,
+    "report_text_verified": true,
+    "notifications": [
+      {
+        "recipient": "Group",
+        "status": "accepted",
+        "attempts": 1,
+        "finished_at": "2026-12-23 19:53:36.450392+00:00",
+        "result": {
+          "message_id": 79,
+          "status": "accepted"
+        }
+      },
+      {
+        "recipient": "Owner",
+        "status": "accepted",
+        "attempts": 1,
+        "finished_at": "2026-12-23 19:53:37.768109+00:00",
+        "result": {
+          "message_id": 80,
+          "status": "accepted"
+        }
+      },
+      {
+        "recipient": "IT",
+        "status": "accepted",
+        "attempts": 1,
+        "finished_at": "2026-12-23 19:53:37.870907+00:00",
+        "result": {
+          "message_id": 81,
+          "status": "accepted"
+        }
+      }
+    ],
+    "backlog": {
+      "events": 0,
+      "notifications": 0
+    },
+    "receipt_to_all_reports_seconds": 2.49092
+  },
+  "final-sample": {
+    "connection": {
+      "database": "camsecevent",
+      "read_only": "on",
+      "role": "camsec_worker",
+      "tls": true
+    },
+    "backlog": {
+      "events": 0,
+      "notifications": 0
+    },
+    "status_counts": [
+      {
+        "count": 4,
+        "status": "dry_run"
+      },
+      {
+        "count": 1,
+        "status": "duplicate"
+      }
+    ],
+    "totals": {
+      "events": 5,
+      "last_received_at": "2026-12-23 19:53:35.379987+00:00",
+      "notification_attempts": 12,
+      "notifications": 12
+    },
+    "observed_at": "2026-12-23T19:54:34.911558+00:00",
+    "events": [
+      {
+        "event_id": "31c18334-ff09-4f7a-a967-87ba5c40359d",
+        "received_at": "2026-12-23 18:30:17.588485+00:00",
+        "status": "dry_run",
+        "attempts": 1,
+        "finished_at": "2026-12-23 18:30:22.131124+00:00"
+      },
+      {
+        "event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "received_at": "2026-12-23 19:02:40.209484+00:00",
+        "status": "dry_run",
+        "attempts": 1,
+        "finished_at": "2026-12-23 19:02:44.163897+00:00"
+      },
+      {
+        "event_id": "98011e4c-d674-4106-8821-02f9c76a1036",
+        "received_at": "2026-12-23 19:03:19.136208+00:00",
+        "status": "duplicate",
+        "attempts": 0,
+        "finished_at": "2026-12-23 19:03:19.136209+00:00"
+      },
+      {
+        "event_id": "122cf511-2d10-4d42-a62a-e4bbfc70d645",
+        "received_at": "2026-12-23 19:18:11.538887+00:00",
+        "status": "dry_run",
+        "attempts": 1,
+        "finished_at": "2026-12-23 19:18:15.751031+00:00"
+      },
+      {
+        "event_id": "06bab2d4-45ff-4d3a-a5a9-c4ddaa6c11ae",
+        "received_at": "2026-12-23 19:53:35.379987+00:00",
+        "status": "dry_run",
+        "attempts": 1,
+        "finished_at": "2026-12-23 19:53:36.221111+00:00"
+      }
+    ]
+  },
+  "final-state": {
+    "intake": {
+      "handler": "index.handler",
+      "checksum": "11188110064335862089",
+      "environment_unchanged": true,
+      "alias_version": "1"
+    },
+    "worker": {
+      "handler": "worker.handler",
+      "checksum": "11188110064335862089",
+      "environment_unchanged": true,
+      "alias_version": "1"
+    },
+    "timer": {
+      "triggerName": "queue-recovery-dry-run",
+      "triggerType": "timer",
+      "qualifier": "dry-run",
+      "triggerConfig": "{\"payload\":\"camsecevent-recovery-dry-run\",\"cronExpression\":\"@every 1m\",\"enable\":true}"
+    }
+  },
+  "ifttt": {
+    "runs_before": 43,
+    "runs_after": 44,
+    "displayed_event_time": "December 23, 2026 at 11:53PM",
+    "trigger": "Gogol Motion detected",
+    "unknown_face_mapping": "owner-confirmed Aqara automation",
+    "webhook_destination": "Frankfurt direct intake",
+    "method": "POST",
+    "content_type": "application/json",
+    "v1_payload_matches_database": true,
+    "date_ingredient_substituted": true,
+    "telegram_action": "Action ran",
+    "webhook_action": "Action ran",
+    "numeric_http_status": "not exposed in inspected activity details",
+    "applet_final_state": "connected"
+  },
+  "owner_confirmation": {
+    "unknown_face_created": true,
+    "aqara_automation_disabled_after": true,
+    "telegram_message_seen": true,
+    "specific_telegram_sender": "not specified"
+  },
+  "scope": {
+    "eds_calls": 0,
+    "old_application_database_touched": false,
+    "synthetic_events_sent": 0,
+    "manual_worker_drains": 0,
+    "read_only_diagnostic_removed": true
+  }
+}

@@ -1,0 +1,259 @@
+{
+  "status": "synthetic_backend_passed_real_ifttt_pending",
+  "region": "eu-central-1",
+  "trigger": {
+    "triggerName": "ifttt-direct-dry-run",
+    "triggerType": "http",
+    "qualifier": "dry-run",
+    "httpTrigger": {
+      "urlInternet": "https://REDACTED_FUNCTION_ENDPOINT",
+      "urlIntranet": "https://REDACTED_FUNCTION_ENDPOINT"
+    }
+  },
+  "authentication": "opaque_bearer",
+  "methods": [
+    "POST"
+  ],
+  "http_tests": [
+    {
+      "case": "missing_auth",
+      "status_code": 403,
+      "duration_seconds": 0.587,
+      "response": {
+        "RequestId": "1-6b2c1300-0dea05-c8a08c762f7a",
+        "Code": "AccessDenied",
+        "Message": "Authorization header is expected but missing"
+      },
+      "observed_at": "2026-12-23T18:29:20.241786+00:00"
+    },
+    {
+      "case": "wrong_auth",
+      "status_code": 403,
+      "duration_seconds": 0.488,
+      "response": {
+        "RequestId": "1-6b2c1300-0dea05-78b699ff2a28",
+        "Code": "AccessDenied",
+        "Message": "access denied due to invalid bearer token"
+      },
+      "observed_at": "2026-12-23T18:29:20.730099+00:00"
+    },
+    {
+      "case": "get_rejected",
+      "status_code": 403,
+      "duration_seconds": 0.542,
+      "response": {
+        "RequestId": "1-6b2c1301-0da693-1a408b277988",
+        "Code": "AccessDenied",
+        "Message": "unauthorized method 'GET'"
+      },
+      "observed_at": "2026-12-23T18:29:21.272032+00:00"
+    },
+    {
+      "case": "invalid_body",
+      "status_code": 400,
+      "duration_seconds": 9.095,
+      "response": {
+        "status": "invalid_event",
+        "reason": "unsupported_schema_version"
+      },
+      "observed_at": "2026-12-23T18:29:30.367463+00:00"
+    },
+    {
+      "case": "unresolved_date",
+      "status_code": 400,
+      "duration_seconds": 0.5,
+      "response": {
+        "status": "invalid_event",
+        "reason": "invalid_reported_at"
+      },
+      "observed_at": "2026-12-23T18:29:30.867498+00:00"
+    },
+    {
+      "case": "valid_v1",
+      "status_code": 202,
+      "duration_seconds": 0.807,
+      "response": {
+        "status": "accepted",
+        "event_id": "31c18334-ff09-4f7a-a967-87ba5c40359d",
+        "received_at": "2026-12-23T18:30:17.588485+00:00",
+        "deadline_at": "2026-12-23T18:33:17.588485+00:00",
+        "canonical_event_id": "31c18334-ff09-4f7a-a967-87ba5c40359d",
+        "disposition": "queued"
+      },
+      "observed_at": "2026-12-23T18:30:17.813900+00:00"
+    }
+  ],
+  "ifttt": {
+    "applet_id": "REDACTED_APPLET",
+    "state": "disconnected",
+    "direct_url_saved": true,
+    "bearer_header_saved": true,
+    "v1_body_saved": true,
+    "date_ingredient_verified_in_saved_editor": true,
+    "separate_telegram_action": "retained_by_owner_request"
+  },
+  "eds_calls": 0,
+  "aqara_changed": false,
+  "old_application_or_database_changed": false,
+  "worker_result_verified": true,
+  "telegram_delivery_verified": true,
+  "duplicate_test_run": true,
+  "log_index_created": true,
+  "indexed_log_query_result": [],
+  "blockers": [],
+  "database_acceptance": {
+    "connection": {
+      "database": "camsecevent",
+      "read_only": "on",
+      "role": "camsec_worker",
+      "tls": true
+    },
+    "events": [
+      {
+        "event_id": "31c18334-ff09-4f7a-a967-87ba5c40359d",
+        "status": "dry_run",
+        "attempts": 1,
+        "duplicate_of": null,
+        "received_at": "2026-12-23 18:30:17.588485+00:00",
+        "finished_at": "2026-12-23 18:30:22.131124+00:00",
+        "receipt_to_finish_seconds": 4.542639,
+        "eds_actions": [],
+        "verified": false
+      },
+      {
+        "event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "status": "dry_run",
+        "attempts": 1,
+        "duplicate_of": null,
+        "received_at": "2026-12-23 19:02:40.209484+00:00",
+        "finished_at": "2026-12-23 19:02:44.163897+00:00",
+        "receipt_to_finish_seconds": 3.954413,
+        "eds_actions": [],
+        "verified": false
+      },
+      {
+        "event_id": "98011e4c-d674-4106-8821-02f9c76a1036",
+        "status": "duplicate",
+        "attempts": 0,
+        "duplicate_of": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "received_at": "2026-12-23 19:03:19.136208+00:00",
+        "finished_at": "2026-12-23 19:03:19.136209+00:00",
+        "receipt_to_finish_seconds": null,
+        "eds_actions": [],
+        "verified": false
+      }
+    ],
+    "notifications": [
+      {
+        "event_id": "31c18334-ff09-4f7a-a967-87ba5c40359d",
+        "recipient": "Group",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 70,
+          "status": "accepted"
+        }
+      },
+      {
+        "event_id": "31c18334-ff09-4f7a-a967-87ba5c40359d",
+        "recipient": "Owner",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 71,
+          "status": "accepted"
+        }
+      },
+      {
+        "event_id": "31c18334-ff09-4f7a-a967-87ba5c40359d",
+        "recipient": "IT",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 72,
+          "status": "accepted"
+        }
+      },
+      {
+        "event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "recipient": "Group",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 73,
+          "status": "accepted"
+        }
+      },
+      {
+        "event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "recipient": "Owner",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 74,
+          "status": "accepted"
+        }
+      },
+      {
+        "event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "recipient": "IT",
+        "status": "accepted",
+        "attempts": 1,
+        "result": {
+          "message_id": 75,
+          "status": "accepted"
+        }
+      }
+    ],
+    "notification_attempt_count": 6,
+    "status_counts": [
+      {
+        "count": 2,
+        "status": "dry_run"
+      },
+      {
+        "count": 1,
+        "status": "duplicate"
+      }
+    ],
+    "v2_first": {
+      "case": "repeat",
+      "http_status": 202,
+      "duration": 0.874,
+      "receipt": {
+        "status": "accepted",
+        "event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "received_at": "2026-12-23T19:02:40.209484+00:00",
+        "deadline_at": "2026-12-23T19:05:40.209484+00:00",
+        "canonical_event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "disposition": "queued"
+      }
+    },
+    "v2_duplicate": {
+      "case": "repeat",
+      "http_status": 202,
+      "duration": 0.716,
+      "receipt": {
+        "status": "accepted",
+        "event_id": "98011e4c-d674-4106-8821-02f9c76a1036",
+        "received_at": "2026-12-23T19:03:19.136208+00:00",
+        "deadline_at": "2026-12-23T19:06:19.136208+00:00",
+        "canonical_event_id": "0788bab2-efc0-4753-8439-9964a48ecb9f",
+        "disposition": "duplicate"
+      }
+    }
+  },
+  "worker_restoration": {
+    "handler": "worker.handler",
+    "codeChecksum": "11188110064335862089",
+    "environment_unchanged": true,
+    "alias_version": "1"
+  },
+  "telegram_delivery_verification_scope": "Telegram API acknowledgement; not recipient read receipt",
+  "remaining_limits": [
+    "Applet disconnected; real IFTTT and Aqara delivery untested",
+    "Saved IFTTT v1 has no stable source event ID; duplicate test uses v2",
+    "Earlier cold request 9.095s exceeds provisional 5s target",
+    "Recovery timer not added or tested"
+  ]
+}
