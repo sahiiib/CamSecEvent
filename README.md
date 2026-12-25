@@ -1,6 +1,6 @@
 # CamSecEvent
 
-CamSecEvent is a security automation project for the entrance of the Gogol company accommodation. When the Aqara Camera Hub G3 reports an unrecognized face, the system alerts IT in Telegram and can stop designated Alibaba Cloud EDS desktops and remove their user assignments. A separate workflow archives camera event clips in a private Alibaba Cloud OSS bucket.
+CamSecEvent is a security automation project for the entrance of company accommodation. When the Aqara Camera Hub G3 reports an unrecognized face, the system alerts IT in Telegram and can stop designated Alibaba Cloud EDS desktops and remove their user assignments. A separate workflow archives camera event clips in a private Alibaba Cloud OSS bucket.
 
 ## Pilot status
 
