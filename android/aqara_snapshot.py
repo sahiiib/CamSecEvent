@@ -49,6 +49,16 @@ class SnapshotDevice(AqaraDevice):
                     self.prefix+'.request.part '+self.prefix+'.request')
 
     def hierarchy(self,expected_package=PACKAGE):
+        # Activity focus may switch before accessibility publishes its new window.
+        # Retry reads only; never reuse a prior XML or send input during transition.
+        deadline=time.monotonic()+8
+        while True:
+            try:return self._hierarchy_once(expected_package)
+            except DeviceUnavailable as error:
+                if str(error)!='snapshot_expected_window_missing' or time.monotonic()>=deadline:raise
+                time.sleep(.3)
+
+    def _hierarchy_once(self,expected_package=PACKAGE):
         if expected_package not in (PACKAGE,'com.android.intentresolver'):raise ValueError('unapproved_snapshot_package')
         if not self.process or self.process.poll() is not None:raise DeviceUnavailable('snapshot_reader_not_started')
         before=foreground(self)

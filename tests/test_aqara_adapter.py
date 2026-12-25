@@ -156,6 +156,13 @@ class ScanTests(unittest.TestCase):
   result,_,_=self.run_scan([(b'',[ROW]),(b'',[replace(ROW,displayed_time='1:00:00 PM')])],[False])
   self.assertEqual(result['error'],'pagination_overlap_missing')
 
+ def test_boundary_count_cannot_hide_unobserved_events(self):
+  from dataclasses import asdict
+  missing=replace(ROW,displayed_time='1:00:00 PM')
+  raw={'boundary':{'verified':True,'source_rows':[asdict(ROW),asdict(missing)]}}
+  result,_,_=self.run_scan([(raw,[ROW]),(raw,[ROW])],[True,True])
+  self.assertEqual(result['error'],'source_inventory_not_reconciled')
+
  def test_page_budget_never_claims_complete(self):
   result,_,_=self.run_scan([(b'',[ROW])],[False],max_pages=1)
   self.assertEqual(result['error'],'scan_page_limit')

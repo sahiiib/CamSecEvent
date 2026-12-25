@@ -2,7 +2,7 @@
 
 Current owner scope: **known-face and unknown-face videos only** from Gogol, selected through the Face view/filter. Camera/automation settings remain owner-managed on the administrator iPhone. The earlier all-category goal is superseded for new archive ingestion; existing evidence is not deleted.
 
-Local implementation only. **Unattended export from Aqara and complete camera-event coverage are not yet implemented or proven on the phone.** The repository now provides durable archive ingestion, a persistent Android spool, an event-reader/exporter adapter interface, scoped OSS upload/verification and local failure tests. Connecting that interface to a real Aqara event reader/exporter is a required device milestone, not a working feature hidden behind a flag. No deployment, device configuration, source activation, EDS call or access to the previous application's database occurred in this stage.
+Current local status (2026-12-25): the guarded USB-host Aqara reader/exporter is implemented, and supervised old known-face and unknown-face samples were downloaded, matched and staged locally. The adapter now verifies the end of a **rendered day-list snapshot** and reconciles it with observed page records. **Unattended operation and complete provider-side camera history remain unproven.** Results keep `cloud_history_complete=null`; inventory completion does not mean every video was exported. OSS transport code exists but was not enabled or exercised in these device trials. No deployment, source activation, EDS call or access to the previous application's database occurred. The milestone sections below preserve the earlier findings and their later resolutions.
 
 Owner-provided device evidence: Redmi 14C, Android 16, Xiaomi HyperOS 3.0.307.0, Aqara Home 6.4.8. The App info screenshot shows “Pause app activity if unused” enabled. In a future authorized device window, review that setting, storage access, background execution, power management, login persistence and restart/unlock behavior. Being plugged in is not proof that a background process survives. No screenshots or private device identifiers are copied into Git.
 
@@ -12,11 +12,11 @@ Owner-provided device evidence: Redmi 14C, Android 16, Xiaomi HyperOS 3.0.307.0,
 flowchart LR
   I[Unknown-face IFTTT receipt] --> Q[Existing action queue]
   Q --> P[Asynchronous archive projector]
-  S[Future all-event source adapter] --> A[Android SQLite spool]
-  A --> E[Future Aqara exporter adapter]
+  S[USB-host Face event reader] --> A[Android SQLite spool]
+  A --> E[Guarded local Aqara exporter]
   E --> C[Stable clip snapshot]
-  A --> R[Separate archive API and catalog]
-  C --> O[Scoped private OSS PUT]
+  A --> R[Separate archive API and catalog - not deployed]
+  C --> O[Scoped private OSS PUT - disabled]
   O --> V[Server verifies actual bytes]
   V --> R
 ```
@@ -274,3 +274,99 @@ complete coverage from that observation: it returns incomplete on a stall. The
 only reviewed terminal text currently enabled is the empty-result message.
 Resolving a trustworthy nonempty-list completion signal (or an independently
 reconciled source count) is still required. A stationary page is not that signal.
+
+### Follow-up USB preflight — 2026-12-25
+
+The device was authorized and one complete frame was read, but subsequent frame
+transfers ended early while ADB reported process success. The device then vanished
+from ADB; the host USB log recorded a descriptor error and ADB recorded read/write
+timeouts. A host-only retry using the alternate documented USB backend also
+failed; the original backend was restored. This does not establish whether the
+cable, port, device or host driver is the root cause. No camera automation, EDS,
+OSS upload or deployment operation was performed. Aqara was brought to the front,
+but the requested known-face and end-of-list trials did not run.
+
+`AqaraDevice.screen()` now requires a complete PNG terminator, valid PNG structure
+and successful full decoding within the pixel/byte bounds before returning a
+frame to OCR/action guards. Truncated transfers are a sanitized device failure,
+not an accepted frame. **60 Aqara-focused local tests passed**, including successful
+ADB exits with truncated/corrupt frame payloads and exact preservation of a valid
+frame. This is a local regression result, not device acceptance. Resume the trials
+only after stable USB transfers are observed.
+
+### Known-face device acceptance — 2026-12-25
+
+Moving the direct USB connection to another physical port allowed three complete
+frames and the subsequent navigation/export trial to finish without a USB drop.
+This establishes a successful session, not a general diagnosis of the old port.
+
+The Face-only filter and the selected historical date were verified. A previously
+observed known-face clip was located through the event list. Its player label,
+full displayed date/time, room and camera were checked; the list's different label
+was retained as separate provenance. The native Share filename was read, the
+chooser closed without a recipient, the same player re-verified and Download
+performed. `Exporter.export()` then verified the exact downloaded asset, its
+before/after hash and size, actual media duration, and return to the same list day.
+The resulting v2 manifest classified the source event as `known_face`.
+
+The private local Journal/Spool binding reached `ready`; `Journal.existing()`
+re-read and verified the staged bytes. **3,192,466 bytes; 29.893 seconds**. The
+manifest, hash, labels and clip remain in private local evidence outside Git.
+No upload transport was run, and no OSS, EDS or deployment operation occurred.
+
+One initial attempt safely stopped while Android had focused the Share activity
+but had not yet exposed its accessibility window. The reader now retries only
+that missing-window read within a deadline, using a fresh request each time.
+Foreign focus changes and other errors still stop immediately. The successful
+retry was supervised; it does not certify a full unattended day scan.
+
+### Rendered day-list boundary (local adapter)
+
+The nonempty **rendered list** now has a bounded boundary check. The reviewed main
+scroll container exposes `ACTION_SCROLL_FORWARD` while forward scrolling is
+available and omits it at its rendered end. These native flags can lag behind
+pixels, so they are only a candidate signal. The adapter also requires the last
+native card to equal the last fully visible OCR card, a reverse gesture that
+visibly changes the page, return to the same tail/source inventory, and two fresh
+settled readings. An ignored gesture, changed inventory or late page prevents
+completion. The read-only helper exposes action flags and refreshes each node;
+it does not perform accessibility actions or change app settings.
+
+On completion the scanner compares **every distinct observed event key and title**
+against all cards in that rendered native inventory. Any missing or changed row
+keeps the scan incomplete. The local journal retains the boundary evidence, count,
+digest, source rows and page observations. Overlap checks still apply to normal
+page traversal. The calendar's filled selected-day rectangle is distinguished
+from blue date digits/dots, which otherwise shifted the selection center after
+the date changed on the phone.
+
+Results explicitly report `coverage_scope=rendered_day_snapshot` and
+`cloud_history_complete=null`. This supersedes the earlier inability to recognize
+a nonempty rendered-list boundary, **not** the lack of an independent provider-side
+history count. It does not prove all cloud records exist in the app, or certify
+complete video export merely from an inventory pass. Do not advance an immutable
+provider-history watermark from this signal; rescan the requested lookback dates
+to reconcile late arrivals. A full unattended export/retention/offline acceptance
+remains a separate gate.
+
+The native action model is documented by Android's
+[AccessibilityNodeInfo](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo).
+Only the observed Aqara profile and container are accepted; unsupported layouts
+or missing action data fail closed.
+
+### Full-day inventory acceptance — 2026-12-25
+
+The production CLI's inventory-only path completed a fresh scan of the selected
+historical day, from verified Face filter/calendar/head to boundary reconciliation:
+**48 distinct events in 48 recorded pages**, matching all **48 native rendered
+cards** by event key and normalized title. The persisted boundary proof records
+reverse movement, return and two settled reads. Result: `inventory_complete`,
+`coverage_scope=rendered_day_snapshot`, `cloud_history_complete=null`. Elapsed time
+was approximately **510 seconds**; this is an archive inventory scan, independent
+of the security action's 180-second deadline. It did not export all 48 videos.
+
+**249 local tests passed**, including **75 Aqara-focused tests**. Disposable
+PostgreSQL backup/restore, Python compilation, dependency consistency and
+`git diff --check` passed. The read-only Java helper was rebuilt from its checked
+sources. Owned temporary device helpers and ADB forwards were absent after exit.
+See the [sanitized acceptance record](evidence/android-local-archive-20261225.json).

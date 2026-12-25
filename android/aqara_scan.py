@@ -8,6 +8,7 @@ import sqlite3
 import time
 from uuid import uuid4
 from aqara_device import DeviceUnavailable
+from aqara_ui import Row
 
 
 def row_key(row):
@@ -29,6 +30,8 @@ class Journal:
           PRIMARY KEY(run_id,day));
         CREATE TABLE IF NOT EXISTS aqara_page_observations(run_id TEXT,day TEXT,page INTEGER,document TEXT,
           PRIMARY KEY(run_id,day,page));
+        CREATE TABLE IF NOT EXISTS aqara_scan_boundaries(run_id TEXT,day TEXT,document TEXT,
+          PRIMARY KEY(run_id,day));
         CREATE TABLE IF NOT EXISTS aqara_bindings(day TEXT,observation_key TEXT,source_id TEXT,document TEXT,
           path TEXT,evidence TEXT,status TEXT NOT NULL,error TEXT,PRIMARY KEY(day,observation_key));
         ''');self.db.commit()
@@ -53,6 +56,11 @@ class Journal:
 
     def finish(self,run,status,error=None):
         with self.db:self.db.execute('UPDATE aqara_scan_runs SET status=?,error=?,finished=? WHERE id=?',(status,error,time.time(),run))
+
+    def boundary(self,run,day,evidence):
+        with self.db:
+            self.db.execute('INSERT OR REPLACE INTO aqara_scan_boundaries VALUES (?,?,?)',
+                (run,day,json.dumps(evidence,sort_keys=True,ensure_ascii=False)))
 
     def existing(self,day,row):
         record=self.db.execute('SELECT * FROM aqara_bindings WHERE day=? AND observation_key=?',(day,row_key(row))).fetchone()
@@ -137,6 +145,12 @@ class Scanner:
                     signature=page_signature(rows)
                     terminal_confirmations=terminal_confirmations+1 if terminal and signature==previous else (1 if terminal else 0)
                     if terminal_confirmations>=2:
+                        if isinstance(raw,dict) and raw.get('boundary'):
+                            boundary=raw['boundary']
+                            if boundary.get('verified') is not True:raise DeviceUnavailable('boundary_not_verified')
+                            source={row_key(Row(**r)):r['title'] for r in boundary['source_rows']}
+                            if set(source)!=seen or source!=labels:raise DeviceUnavailable('source_inventory_not_reconciled')
+                            self.journal.boundary(run,value,boundary)
                         if self.exporter and not seen<=exported:raise DeviceUnavailable('unvisited_event_rows')
                         self.journal.day(run,value,'complete' if self.exporter else 'inventory_complete',None,pages)
                         total+=len(seen);break
@@ -154,7 +168,7 @@ class Scanner:
                 else:raise DeviceUnavailable('local_spool_still_settling')
             status='local_complete' if self.exporter else 'inventory_complete'
             self.journal.finish(run,status)
-            return dict(status=status,run_id=run,events=total,upload=False)
+            return dict(status=status,run_id=run,events=total,upload=False,coverage_scope='rendered_day_snapshot',cloud_history_complete=None)
         except Exception as error:
             # Keep the pending date incomplete, including already durable exports.
             code=str(error) if isinstance(error,DeviceUnavailable) else 'scan_failed'

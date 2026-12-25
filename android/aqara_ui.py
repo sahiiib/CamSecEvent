@@ -42,6 +42,12 @@ class Row:
         return 'unknown_face' if self.title == 'Unknown person detected' else None
 
 
+def normalize_title(text):
+    # The reviewed subtitle separator is a full-width bar in accessibility XML
+    # and an ASCII bar with spaces in OCR. Preserve words; normalize only layout.
+    return ' '.join(text.replace('｜',' | ').split())
+
+
 def read_list(raw, camera):
     if len(raw) > 2 * 1024 * 1024:
         raise DeviceUnavailable('hierarchy_too_large')
@@ -80,7 +86,7 @@ def read_list(raw, camera):
         if (not rectangle(title) or not rectangle(stamp) or not bounds or bounds[3] >= 1608
                 or rectangle(title)[1] < 460 or bounds[1] < 460):
             bounds = None
-        rows.append(Row(title.get('text', ''), match[1], match[2].strip(), camera, bounds))
+        rows.append(Row(normalize_title(title.get('text', '')), match[1], match[2].strip(), camera, bounds))
     return rows
 
 

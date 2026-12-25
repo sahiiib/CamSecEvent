@@ -34,6 +34,30 @@ class VisualTests(unittest.TestCase):
   ImageDraw.Draw(s.image).rectangle((420,1310,490,1385),fill=(70,96,255))
   self.assertEqual(s.blue_calendar_day()[0],24)
 
+ def test_blue_date_digits_do_not_shift_selection_center(self):
+  s=screen();s.words=Mock(return_value=[dict(text='24',confidence=95)])
+  draw=ImageDraw.Draw(s.image)
+  draw.rectangle((420,1190,490,1265),fill=(70,96,255))
+  draw.rectangle((540,1217,565,1237),fill=(185,193,255))
+  day,x,y=s.blue_calendar_day()
+  self.assertEqual(day,24);self.assertEqual(x,455);self.assertTrue(1220<y<1235)
+
+ def test_calendar_retry_revalidates_before_second_tap(self):
+  n=VisualNavigator(Mock(),Mock(),'Gogol',Mock())
+  calendar=Mock();calendar.month.return_value=(2026,12);calendar.calendar_day.return_value=(455,1228)
+  n.screen=Mock(return_value=calendar)
+  n.wait=Mock(side_effect=[DeviceUnavailable('visual_transition_not_verified'),'confirmed'])
+  self.assertEqual(n.choose_calendar_day(24,(2026,12)),'confirmed')
+  self.assertEqual(n.screen.call_count,2);self.assertEqual(n.touch.tap.call_count,2)
+
+ def test_changed_calendar_prevents_retry_tap(self):
+  n=VisualNavigator(Mock(),Mock(),'Gogol',Mock())
+  calendar=Mock();calendar.month.return_value=(2026,11)
+  n.screen=Mock(return_value=calendar)
+  with self.assertRaisesRegex(DeviceUnavailable,'calendar_changed_before_selection'):
+   n.choose_calendar_day(24,(2026,12))
+  n.touch.tap.assert_not_called()
+
  def test_obscured_list_rejects_rows(self):
   s=screen();s.list_screen=Mock(return_value=True);s.month=Mock(return_value=(2026,12))
   with self.assertRaisesRegex(DeviceUnavailable,'visual_list_not_verified'):s.rows('Gogol')

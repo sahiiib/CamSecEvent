@@ -27,6 +27,10 @@ class UiTests(unittest.TestCase):
         self.assertEqual(row.thumbnail,(128,898,414,1058))
         self.assertEqual(read_list(fixture(),'Other camera'),[])
 
+    def test_native_subtitle_separator_matches_visible_ocr_layout(self):
+        rows=read_list(fixture(title='Unknown person detected｜Automation recording'),'Example camera')
+        self.assertEqual(rows[0].title,'Unknown person detected | Automation recording')
+
     def test_arbitrary_named_row_is_not_assumed_known_face(self):
         self.assertIsNone(read_list(fixture(title='Example person'),'Example camera')[0].event_type)
 

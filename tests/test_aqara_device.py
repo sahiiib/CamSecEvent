@@ -76,3 +76,19 @@ class DeviceTests(unittest.TestCase):
                 device.pull('/sdcard/DCIM/AqaraHome/Camera/example','camera_1234567890123.mp4',path,expected)
                 self.assertEqual(signature.call_count,2)
             self.assertEqual(path.read_bytes(),b'one')
+
+    def test_truncated_usb_frame_is_rejected_even_with_success_exit(self):
+        import io
+        from PIL import Image
+        out=io.BytesIO();Image.new('RGB',(4,4)).save(out,format='PNG');raw=out.getvalue()
+        device=AqaraDevice('offline-example')
+        for broken in (raw[:20],raw[:-10],raw[:40]+raw[-12:]):
+            with patch.object(device,'_run',return_value=broken):
+                with self.assertRaises(DeviceUnavailable):device.screen()
+
+    def test_complete_png_is_preserved_byte_for_byte(self):
+        import io
+        from PIL import Image
+        out=io.BytesIO();Image.new('RGB',(4,4)).save(out,format='PNG');raw=out.getvalue()
+        with patch.object(AqaraDevice,'_run',return_value=raw):
+            self.assertEqual(AqaraDevice('offline-example').screen(),raw)

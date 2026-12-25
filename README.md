@@ -13,7 +13,7 @@ CamSecEvent is a security automation project for the entrance of company accommo
 | Direct IFTTT to Function Compute | [One real event passed in Frankfurt Dry Run](docs/real-ifttt-dry-run-20261223.md), including durable processing and Telegram reports |
 | Direct intake / worker Stop-only | [Both approved test desktops passed](docs/stop-only-preflight-20261223.md); Dry Run restored, temporary permission removed |
 | Real Aqara → direct Function Compute → Stop | [Timed test on the second approved desktop passed](docs/real-aqara-stop-trial-20261224.md#timed-camera-round--second-test-desktop): 23.66 seconds from receipt; approximately 25 seconds from video event with owner-reported clock offset |
-| Automatic clip download, event matching, and URL issuance | Pending |
+| Android old-event download and matching | Known-face and unknown-face samples verified locally; [rendered-list boundary and coverage limits](docs/android-archive.md#rendered-day-list-boundary-local-adapter); unattended archive and URL issuance remain pending |
 
 The pilot source uses deploy-time desktop IDs and Telegram destinations. Start with Dry Run when installing it in a new account.
 

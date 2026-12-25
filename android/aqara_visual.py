@@ -82,9 +82,14 @@ class Screen:
                 start=None
         if len(runs)!=1:return None
         y1,y2=runs[0];cy=(y1+y2)//2
-        xs=[x for x in range(24,696) if (lambda p:p[2]>180 and p[2]-p[0]>60 and p[2]-p[1]>40)(self.image.getpixel((x,cy)))]
+        xs=[x for x in range(24,696) if sum(
+            b>180 and b-r>60 and b-g>40 for r,g,b in
+            (self.image.getpixel((x,y)) for y in range(y1,y2)))/(y2-y1)>.60]
+        # Blue digits/dots elsewhere are not a filled selection rectangle.
+        if not xs or not 50<=max(xs)-min(xs)<=100:
+            raise DeviceUnavailable('calendar_selection_shape_unverified')
         cx=(min(xs)+max(xs))//2
-        words=self.words((cx-35,cy-25,cx+35,cy+25),6)
+        words=self.words((cx-35,cy-18,cx+35,cy+18),6)
         if len(words)==1 and words[0]['text'].isdigit() and words[0]['confidence']>=75:
             return int(words[0]['text']),cx,cy
         raise DeviceUnavailable('selected_calendar_day_unreadable')
@@ -109,7 +114,7 @@ class Screen:
             cy=ys[first]+(row-first)*step
         else:raise DeviceUnavailable('calendar_grid_unverified')
         cx=72+col*96;cy=round(cy)
-        words=self.words((cx-35,cy-25,cx+35,cy+25),6)
+        words=self.words((cx-35,cy-18,cx+35,cy+18),6)
         if len(words)!=1 or words[0]['text']!=str(day) or words[0]['confidence']<75:
             raise DeviceUnavailable('calendar_day_ocr_ambiguous')
         return cx,cy
@@ -207,6 +212,17 @@ class VisualNavigator:
                 if str(error)!='visual_transition_not_verified':raise
         raise DeviceUnavailable('visual_transition_not_verified')
 
+    def choose_calendar_day(self,day,month):
+        for _ in range(3):
+            screen=self.screen()
+            if screen.list_screen() and not screen.month() and screen.selected_day(day):return screen
+            if screen.month()!=month:raise DeviceUnavailable('calendar_changed_before_selection')
+            self.touch.tap(*screen.calendar_day(day,month))
+            try:return self.wait(lambda s:s.list_screen() and not s.month() and s.selected_day(day),4)
+            except DeviceUnavailable as error:
+                if str(error)!='visual_transition_not_verified':raise
+        raise DeviceUnavailable('calendar_selection_transition_failed')
+
     def verify_face(self):
         import time
         from aqara_navigation import parsed
@@ -216,7 +232,7 @@ class VisualNavigator:
             # Dismiss by selecting the already selected calendar day.
             selected=screen.blue_calendar_day()
             if selected is None:raise DeviceUnavailable('calendar_resume_ambiguous')
-            self.touch.tap(*selected[1:]);screen=self.wait(lambda s:s.list_screen() and not s.month())
+            screen=self.choose_calendar_day(selected[0],screen.month())
         if not screen.face_filter():
             if not screen.list_screen():raise DeviceUnavailable('start_at_event_list')
             screen=self.open_panel('filter',lambda s:s.face_filter())
@@ -250,13 +266,13 @@ class VisualNavigator:
         for _ in range(13):
             month=screen.month()
             if month==(wanted.year,wanted.month):
-                self.touch.tap(*screen.calendar_day(wanted.day,month));break
+                self.choose_calendar_day(wanted.day,month);break
             # Reviewed arrow positions within the OCR-verified month header.
             self.touch.tap(52 if month>(wanted.year,wanted.month) else 253,804)
             screen=self.wait(lambda s:s.month() is not None and s.month()!=month)
         else:raise DeviceUnavailable('calendar_month_limit')
         self.wait(lambda s:s.list_screen() and not s.month() and s.selected_day(wanted.day))
-        self.day=value;time.sleep(.5)
+        self.day=value;self._end_evidence=None;time.sleep(.5)
         # Ensure a same-day rescan starts at the head, not a remembered scroll offset.
         for _ in range(100):
             screen=self.screen()
@@ -278,12 +294,58 @@ class VisualNavigator:
                 'labels':[l['text'] for l in lines if l['confidence']>=75]},rows
 
     def terminal(self,raw,rows):
-        # Exact reviewed markers are configured after observing the actual app.
-        return any(label in ('No matching results found',) for label in raw['labels'])
+        import time
+        from aqara_boundary import native_boundary,identity
+        if not rows:return 'No matching results found' in raw['labels']
+        candidate=native_boundary(self.device.hierarchy(),rows,self.camera)
+        if candidate is None:
+            self._end_evidence=None;return False
+        cached=getattr(self,'_end_evidence',None)
+        if cached and cached['day']==self.day and cached['source_digest']==candidate['source_digest'] and time.monotonic()-cached['verified_at']<30:
+            candidate['verified']=True;candidate['probe']='reverse_return_and_two_settled_reads'
+            raw['boundary']=candidate;return True
+        # A working reverse gesture must leave the boundary, restoring forward
+        # movement. Native action flags can lag; fresh pixels attest departure.
+        # Stationary pixels or a lost UHID gesture are insufficient.
+        original=tuple(identity(r) for r in rows)
+        departed=False
+        for _ in range(3):
+            self._guard_scroll();self.touch.swipe(550,950,550,1300,.8);time.sleep(.8)
+            _,away=self.snapshot()
+            if tuple(identity(r) for r in away)!=original:
+                departed=True;break
+        if not departed:raise DeviceUnavailable('boundary_reverse_probe_failed')
+        restored=None
+        for _ in range(5):
+            self.scroll();_,after=self.snapshot()
+            restored=native_boundary(self.device.hierarchy(),after,self.camera)
+            if restored:
+                if restored['source_digest']!=candidate['source_digest'] or tuple(identity(r) for r in after)!=original:
+                    raise DeviceUnavailable('boundary_changed_during_probe')
+                break
+        if restored is None:raise DeviceUnavailable('boundary_return_probe_failed')
+        # Allow lazy loading to finish; require two fresh native + visual readings.
+        for _ in range(2):
+            time.sleep(3);_,after=self.snapshot()
+            confirmed=native_boundary(self.device.hierarchy(),after,self.camera)
+            if not confirmed or confirmed['source_digest']!=candidate['source_digest'] or tuple(identity(r) for r in after)!=original:
+                raise DeviceUnavailable('boundary_changed_during_settle')
+        self._end_evidence=dict(day=self.day,source_digest=candidate['source_digest'],verified_at=time.monotonic())
+        candidate['verified']=True;candidate['probe']='reverse_return_and_two_settled_reads'
+        raw['boundary']=candidate;return True
+
+    def _guard_scroll(self):
+        from datetime import date
+        if not self.face_verified or not self.day:raise DeviceUnavailable('scan_context_unverified')
+        screen=self.screen()
+        if (not screen.list_screen() or screen.month() or screen.face_filter()
+                or not screen.selected_day(date.fromisoformat(self.day).day)):
+            raise DeviceUnavailable('scroll_context_changed')
 
     def scroll(self):
         import time
-        self.snapshot();self.touch.swipe(550,1350,550,1000,.8);time.sleep(.6)
+        self._guard_scroll()
+        self.touch.swipe(550,1350,550,1000,.8);time.sleep(.6)
 
     def open_row(self,expected):
         import time

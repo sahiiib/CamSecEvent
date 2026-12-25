@@ -76,6 +76,21 @@ class AqaraDevice:
         raw=self._run('exec-out','screencap','-p')
         if not raw.startswith(b'\x89PNG\r\n\x1a\n') or len(raw)>16*1024*1024:
             raise DeviceUnavailable('screenshot_invalid')
+        # A USB stream can terminate early while adb still exits successfully.
+        # Never expose a header-only/truncated frame to an action guard or OCR.
+        import io
+        from PIL import Image
+        try:
+            if not raw.endswith(b'\x00\x00\x00\x00IEND\xaeB\x60\x82'):
+                raise ValueError('missing_png_end')
+            with Image.open(io.BytesIO(raw)) as frame:
+                if frame.format!='PNG' or frame.width*frame.height>16*1024*1024:
+                    raise ValueError('unbounded_frame')
+                frame.verify()
+            with Image.open(io.BytesIO(raw)) as frame:
+                frame.load()
+        except (OSError,ValueError,SyntaxError,Image.DecompressionBombError):
+            raise DeviceUnavailable('screenshot_incomplete_or_corrupt') from None
         return raw
 
     @staticmethod

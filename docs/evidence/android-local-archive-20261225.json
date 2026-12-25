@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-25",
+  "status": "verified_local_scope",
+  "device_profile": "Aqara Home 6.4.8, Android 16, 720x1640 portrait",
+  "known_face_trial": {
+    "supervised": true,
+    "source": "existing historical Face event",
+    "matched_by": "same-player metadata and native Share filename",
+    "event_type": "known_face",
+    "duration_seconds": 29.893,
+    "size_bytes": 3192466,
+    "local_spool_state": "ready",
+    "staged_bytes_reverified": true,
+    "uploaded": false
+  },
+  "inventory_trial": {
+    "source_display_date": "2026-12-24",
+    "filter": "Face only",
+    "status": "inventory_complete",
+    "pages_recorded": 48,
+    "distinct_events": 48,
+    "native_rendered_inventory_count": 48,
+    "all_observed_keys_and_titles_reconciled": true,
+    "boundary_probe": "reverse_return_and_two_settled_reads",
+    "elapsed_seconds": 509.56,
+    "coverage_scope": "rendered_day_snapshot",
+    "cloud_history_complete": null,
+    "all_videos_exported": false
+  },
+  "local_tests_passed": 249,
+  "aqara_focused_tests_passed": 75,
+  "disposable_database_backup_restore": "passed",
+  "source_automation_activated": false,
+  "eds_calls": 0,
+  "oss_uploads": 0,
+  "deployments": 0,
+  "unattended_production_ready": false,
+  "private_evidence": "Raw frames, labels, filenames, hashes, clips and journals remain outside Git."
+}
