@@ -12,6 +12,7 @@ CamSecEvent is a security automation project for the entrance of company accommo
 | Android export detection and OSS video upload | Verified after a manual Aqara download and manual entry of a presigned upload URL |
 | Direct IFTTT to Function Compute | [One real event passed in Frankfurt Dry Run](docs/real-ifttt-dry-run-20261223.md), including durable processing and Telegram reports |
 | Direct intake / worker Stop-only | [Both approved test desktops passed](docs/stop-only-preflight-20261223.md); Dry Run restored, temporary permission removed |
+| Real Aqara → direct Function Compute → Stop | [Timed test on the second approved desktop passed](docs/real-aqara-stop-trial-20261224.md#timed-camera-round--second-test-desktop): 23.66 seconds from receipt; approximately 25 seconds from video event with owner-reported clock offset |
 | Automatic clip download, event matching, and URL issuance | Pending |
 
 The pilot source uses deploy-time desktop IDs and Telegram destinations. Start with Dry Run when installing it in a new account.
@@ -33,3 +34,13 @@ The pilot source uses deploy-time desktop IDs and Telegram destinations. Start w
 - [Dry Run deployment and direct IFTTT test plan (stage 6, historical plan)](docs/dry-run-deployment-plan.md)
 
 Current state after the controlled Stop-only tests: both Functions are back in Dry Run, IFTTT is disconnected, and Aqara remains off. The old n8n workflow is inactive. Unbind and unattended video automation are not production-ready.
+
+- [Production readiness plan and next local stage](docs/production-readiness-plan.md)
+
+- [Versioned target policy: local implementation and migration gate](docs/versioned-target-policy.md)
+
+- [Deadline and uncertain-result handling: local stage 2](docs/deadlines-and-uncertainty.md)
+
+- [Security and operations readiness: local stage 3](docs/security-and-operations.md)
+
+- [All-event archive pipeline and Android adapter boundary: local stage 4](docs/android-archive.md)

@@ -1,6 +1,7 @@
 """Render final reports from committed evidence. No transport or EDS calls."""
 import os
 from eds_processing import confirmed
+from target_policy import targets_for_evidence
 
 
 def destinations():
@@ -32,12 +33,18 @@ def render_report(row, batch_size):
              'Finished: ' + row['finished_at'].isoformat(),
              'Outcome: ' + clean(outcome.get('status', row['status'])),
              f'Events covered by this operation: {batch_size}.']
+    if row.get('deadline_at'):
+        lines.append('Deadline: ' + row['deadline_at'].isoformat() + ' (server receipt basis).')
     actions = outcome.get('actions', [])
+    if not verified and any(a.get('status') == 'uncertain' for a in actions):
+        lines.append('An uncertain request may have taken effect. Review state before any manual retry.')
     request_summary = ', '.join(f'{clean(action.get("kind"), 10)}={clean(action.get("status"), 12)}'
                                 for action in actions[:4])
     lines.append('Requests: ' + (request_summary or 'none recorded') + '.')
     policy = row['action_policy']
-    targets = [policy.get('primary')] + ([policy.get('secondary')] if policy.get('unbind') else [])
+    targets = targets_for_evidence(policy)
+    if 'revision' in policy:
+        lines.append('Policy revision: ' + clean(policy['revision'], 30) + '.')
     for target in targets:
         item = outcome.get('observations', {}).get(target, {})
         initial = outcome.get('initial_observations', {}).get(target, {})

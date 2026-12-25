@@ -1,0 +1,71 @@
+{
+  "date_utc": "2026-12-24",
+  "scope": "one real Aqara event; Stop-only; second approved test desktop",
+  "target_label": "test-desktop-2",
+  "ifttt": {
+    "run_count_before": 47,
+    "run_count_after": 48,
+    "trigger": "ran",
+    "telegram_action": "ran",
+    "webhook_action": "ran"
+  },
+  "status": "succeeded",
+  "outcome": "stopped_confirmed",
+  "attempts": 1,
+  "polls": 6,
+  "stop_actions": 1,
+  "bind_actions": 0,
+  "unbind_actions": 0,
+  "initial_state": "Running",
+  "final_state": "Stopped",
+  "assignments_unchanged": true,
+  "timing": {
+    "clip_start_camera": "11:59:52",
+    "event_offset_seconds": 4,
+    "event_camera": "11:59:56",
+    "camera_to_yerevan_offset_hours": 3,
+    "offset_basis": "owner-reported; camera clock not independently synchronized",
+    "event_yerevan": "2026-12-24T14:59:56+04:00",
+    "event_utc_inferred": "2026-12-24T10:59:56+00:00",
+    "received_at": "2026-12-24T10:59:57.588221+00:00",
+    "started_at": "2026-12-24T10:59:57.799201+00:00",
+    "stop_accepted_at": "2026-12-24T10:59:58.621016+00:00",
+    "stopped_observed_at": "2026-12-24T11:00:21.240439+00:00",
+    "finished_at": "2026-12-24T11:00:21.245656+00:00",
+    "receipt_to_finish_seconds": 23.657435,
+    "processing_seconds": 23.446455,
+    "camera_to_receipt_seconds_estimated": 1.588221,
+    "camera_to_stopped_observation_seconds_estimated": 25.240439,
+    "camera_to_finish_seconds_estimated": 25.245656,
+    "precision_note": "Video input has whole-second resolution; report camera-to-result as approximately 25 seconds, not independently verified millisecond accuracy.",
+    "push_received_at": null
+  },
+  "telegram": {
+    "IT": "accepted",
+    "Owner": "accepted",
+    "Group": "accepted",
+    "owner_seen_confirmation": null
+  },
+  "rollback": {
+    "flags_false": true,
+    "dry_run_aliases": "1",
+    "temporary_role_policies": 0,
+    "timer_restored": true
+  },
+  "ifttt_final": "disconnected",
+  "aqara_final": "off, owner-confirmed",
+  "final_desktop_states": [
+    "Stopped",
+    "Stopped"
+  ],
+  "previous_application_database_touched": false,
+  "post_rollback_observation": {
+    "start_utc": "2026-12-24T11:04:34.237221+00:00",
+    "end_utc": "2026-12-24T11:06:16.534412+00:00",
+    "samples": 2,
+    "new_events": 0,
+    "event_backlog": 0,
+    "notification_backlog": 0,
+    "note": "This recorded post-rollback interval is shorter than the five-minute runbook gate; do not mark that gate passed."
+  }
+}

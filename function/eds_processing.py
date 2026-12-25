@@ -1,12 +1,15 @@
 """EDS reconciliation with observable evidence, without notification side effects."""
 from datetime import datetime, timezone
 import time
+from contextlib import nullcontext
+from target_policy import targets_for_evidence
+from execution_budget import BudgetExpired
 
 from alibabacloud_ecd20200930.models import (
-    DescribeDesktopsRequest, ModifyEntitlementRequest, StopDesktopsRequest,
+    DescribeDesktopsRequest, StopDesktopsRequest,
 )
 
-POLL_SECONDS = 90
+POLL_SECONDS = 130
 REGION = 'ap-southeast-1'
 
 
@@ -16,9 +19,9 @@ def timestamp():
 
 def confirmed(policy, outcome):
     """Do not trust a status label or API request acknowledgement as evidence."""
-    targets = [policy['primary']] + ([policy['secondary']] if policy['unbind'] else [])
+    targets = targets_for_evidence(policy)
     observations = outcome.get('observations', {})
-    if (not policy['stop'] or not all(targets) or len(targets) != len(set(targets)) or
+    if (not policy['stop'] or not targets or not all(targets) or len(targets) != len(set(targets)) or
             outcome.get('verified') is not True or not isinstance(observations, dict) or
             set(observations) != set(targets)):
         return False
@@ -33,7 +36,7 @@ def confirmed(policy, outcome):
     return len({item['observed_at'] for item in observations.values()}) == 1
 
 
-def reconcile(client, targets, unbind, guard, audit):
+def reconcile(client, targets, guard, audit, *, region=REGION, mutation_scope=nullcontext, budget=None):
     observations, initial, actions = {}, {}, []
     results = {target: 'not_verified' for target in targets}
     attempted = set()
@@ -41,19 +44,22 @@ def reconcile(client, targets, unbind, guard, audit):
     polls = 0
 
     def outcome(verified, reason):
-        return dict(status=('stopped_and_unbound' if unbind else 'stopped_confirmed')
-                    if verified else reason, verified=verified,
-                    mode='stop_and_unbind' if unbind else 'stop_only',
+        return dict(status='stopped_confirmed' if verified else reason, verified=verified,
+                    mode='stop_only',
                     results=results, observations=observations, initial_observations=initial,
                     actions=actions, polls=polls, completed_at=timestamp())
 
     while True:
+        if budget is not None:
+            budget.check(5)
         guard()
         audit('describe_requested', None, {'targets': targets})
         guard()
         try:
-            reply = client.describe_desktops(DescribeDesktopsRequest(region_id=REGION, desktop_id=targets))
+            reply = client.describe_desktops(DescribeDesktopsRequest(region_id=region, desktop_id=targets))
             desktops = reply.body.desktops or []
+        except BudgetExpired:
+            raise
         except Exception as error:
             audit('describe_failed', None, {'error_type': type(error).__name__})
             return outcome(False, 'describe_failed')
@@ -76,14 +82,16 @@ def reconcile(client, targets, unbind, guard, audit):
                     users=sorted(users) if isinstance(users, list) else None,
                     management_flags=list(flags) if isinstance(flags, list) else None)
                 item = observations[target]
-                verified = item['state'] == 'Stopped' and (not unbind or
-                    (item['users'] == [] and item['management_flags'] is not None and
-                     'ASSIGNING' not in item['management_flags']))
-                results[target] = ('stopped_and_unbound' if unbind else 'stopped_confirmed') if verified else 'unconfirmed'
+                verified = item['state'] == 'Stopped'
+                results[target] = 'stopped_confirmed' if verified else 'unconfirmed'
             initial.setdefault(target, dict(observations[target]))
             audit('observation', target, observations[target])
 
-        expected = 'stopped_and_unbound' if unbind else 'stopped_confirmed'
+        # Keep observations returned after a slow call, but never confirm late evidence.
+        guard()
+        if budget is not None:
+            budget.check()
+        expected = 'stopped_confirmed'
         if all(value == expected for value in results.values()):
             audit('verification_complete', None, {'verified': True, 'polls': polls})
             return outcome(True, expected)
@@ -95,33 +103,43 @@ def reconcile(client, targets, unbind, guard, audit):
             kind = None
             if item['state'] == 'Running':
                 kind = 'stop'
-            elif (unbind and item['state'] == 'Stopped' and item['users'] and
-                  item['management_flags'] is not None and 'ASSIGNING' not in item['management_flags']):
-                kind = 'unbind'
             if kind is None or (target, kind) in attempted:
                 continue
-            guard()
-            action = dict(kind=kind, target=target, requested_at=timestamp(), status='intent')
-            if kind == 'unbind':
-                action['users_before'] = list(item['users'])
-            audit('action_intent', target, action)  # Durable BEFORE mutation.
-            guard()
-            attempted.add((target, kind))
-            actions.append(action)
-            try:
-                if kind == 'stop':
-                    reply = client.stop_desktops(StopDesktopsRequest(region_id=REGION, desktop_id=[target]))
+            with mutation_scope():
+                guard()
+                if budget is not None:
+                    budget.check(5)
+                action = dict(kind=kind, target=target, requested_at=timestamp(), status='intent')
+                audit('action_intent', target, action)  # Durable BEFORE mutation.
+                try:
+                    guard()
+                except BudgetExpired:
+                    action.update(status='not_sent', reason='request_budget_exhausted')
+                    audit('action_result', target, action)
+                    raise
+                attempted.add((target, kind))
+                actions.append(action)
+                try:
+                    reply = client.stop_desktops(StopDesktopsRequest(region_id=region, desktop_id=[target]))
+                except BudgetExpired:
+                    action.update(status='not_sent', reason='request_budget_exhausted')
+                    audit('action_result', target, action)
+                    raise
+                except Exception as error:
+                    action.update(status='uncertain', error_type=type(error).__name__)
                 else:
-                    reply = client.modify_entitlement(ModifyEntitlementRequest(region_id=REGION, desktop_id=target))
-            except Exception as error:
-                action.update(status='uncertain', error_type=type(error).__name__)
-            else:
-                request_id = getattr(getattr(reply, 'body', None), 'request_id', None)
-                action.update(status='accepted', request_id=request_id if isinstance(request_id, str) else None)
-            audit('action_result', target, action)
-            # Accepted/uncertain actions are never proof of final EDS state and
-            # are not retried in this attempt. A subsequent describe is required.
+                    request_id = getattr(getattr(reply, 'body', None), 'request_id', None)
+                    action.update(status='accepted', request_id=request_id if isinstance(request_id, str) else None)
+                audit('action_result', target, action)
+                guard()
+                if budget is not None:
+                    budget.check()
+                # Accepted/uncertain actions are never proof of final EDS state and
+                # are not retried in this attempt. A subsequent describe is required.
 
         if time.monotonic() >= deadline:
             return outcome(False, 'incomplete')
-        time.sleep(min(4, max(0, deadline - time.monotonic())))
+        remaining = deadline - time.monotonic()
+        if budget is not None:
+            remaining = min(remaining, budget.remaining())
+        time.sleep(min(4, max(0, remaining)))

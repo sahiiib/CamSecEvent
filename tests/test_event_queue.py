@@ -1,4 +1,5 @@
 """Real local PostgreSQL transactions; EDS/Telegram are always mocked."""
+from contextlib import contextmanager
 import importlib
 import json
 import os
@@ -30,17 +31,33 @@ class QueueTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, {'EVENT_DATABASE_URL': DSN}, clear=True))
         self.enterContext(patch('socket.socket', side_effect=AssertionError('Network prohibited')))
         importlib.reload(index)
+        self.enterContext(patch.object(index, 'authenticate'))
         self.alerts = self.enterContext(patch.object(index, 'TelegramAlerts'))
         self.eds = self.enterContext(patch.object(index, 'EcdClient'))
         self.store = EventStore(DSN)
         with self.store.connect() as conn:
-            conn.execute('DROP TABLE IF EXISTS notification_attempts, event_notifications, event_steps, camera_events')
+            conn.execute('DROP TABLE IF EXISTS archive_receipts, archive_events, notification_attempts, event_notifications, event_steps, camera_events, target_policy_active, target_policy_revisions, worker_heartbeat CASCADE')
+            conn.execute('DROP FUNCTION IF EXISTS publish_target_policy(jsonb, bigint, text)')
             for migration in sorted((Path(__file__).resolve().parents[1] / 'migrations').glob('*.sql')):
                 conn.execute(migration.read_text())
+        self.publish(['ecd-offline-one'])
         self.payload = dict(schema_version=1, source='aqara_ifttt', camera='Gogol',
                             event_type='unknown_face_detected', reported_at='local synthetic date')
         self.context = SimpleNamespace(credentials=SimpleNamespace(
             access_key_id='offline', access_key_secret='offline', security_token='offline'))
+
+    def publish(self, targets, *, stop=True, unbind=False):
+        with self.store.connect() as conn:
+            current = conn.execute('SELECT revision FROM target_policy_active').fetchone()
+            return conn.execute('SELECT publish_target_policy(%s::jsonb, %s, %s) AS revision',
+                (json.dumps(dict(schema_version=1, region='ap-southeast-1', targets=targets,
+                                 stop=stop, unbind=unbind)),
+                 current['revision'] if current else 0, 'local test')).fetchone()['revision']
+
+    @contextmanager
+    def targets(self, *targets):
+        self.publish(list(targets))
+        yield
 
     def accept(self):
         return self.store.accept(self.payload, index.action_policy())
@@ -130,26 +147,25 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.rows()[0]['outcome']['status'], 'action_policy_changed')
         self.eds.assert_not_called()
 
-    def test_combined_verification_is_persisted(self):
-        os.environ.update(EDS_STOP_ENABLED='true', EDS_UNBIND_ENABLED='true')
-        with patch.object(index, 'DESKTOP_ID', 'offline-one'), \
-             patch.object(index, 'SECONDARY_DESKTOP_ID', 'offline-two'):
+    def test_multiple_target_stop_verification_is_persisted(self):
+        os.environ.update(EDS_STOP_ENABLED='true', EDS_UNBIND_ENABLED='false')
+        with self.targets('ecd-offline-one', 'ecd-offline-two'):
             self.accept()
-            self.eds.return_value.describe_desktops.return_value.body.desktops = [
+            self.eds.return_value.describe_desktops_with_options.return_value.body.desktops = [
                 SimpleNamespace(desktop_id=target, desktop_name=target, end_user_ids=[],
                                 desktop_status='Stopped', management_flags=[])
-                for target in ('offline-one', 'offline-two')]
+                for target in ('ecd-offline-one', 'ecd-offline-two')]
             self.assertEqual(self.run_worker()['status'], 'succeeded')
-        self.assertEqual(self.rows()[0]['outcome']['status'], 'stopped_and_unbound')
-        self.eds.return_value.stop_desktops.assert_not_called()
+        self.assertEqual(self.rows()[0]['outcome']['status'], 'stopped_confirmed')
+        self.eds.return_value.stop_desktops_with_options.assert_not_called()
 
     def test_accepted_stop_is_not_success(self):
         os.environ['EDS_STOP_ENABLED'] = 'true'
-        with patch.object(index, 'DESKTOP_ID', 'offline-one'):
+        with self.targets('ecd-offline-one'):
             self.accept()
-            self.eds.return_value.describe_desktops.return_value.body.desktops = [
-                SimpleNamespace(desktop_id='offline-one', desktop_status='Running')]
-            self.eds.return_value.stop_desktops.return_value.body.request_id = 'offline-request'
+            self.eds.return_value.describe_desktops_with_options.return_value.body.desktops = [
+                SimpleNamespace(desktop_id='ecd-offline-one', desktop_status='Running')]
+            self.eds.return_value.stop_desktops_with_options.return_value.body.request_id = 'offline-request'
             with patch.object(eds_processing, 'POLL_SECONDS', 0):
                 self.assertEqual(self.run_worker()['status'], 'needs_review')
         self.assertEqual(self.rows()[0]['outcome']['status'], 'incomplete')
@@ -165,7 +181,7 @@ class QueueTests(unittest.TestCase):
 
     def test_deadline_during_processing_prevents_eds_action(self):
         os.environ['EDS_STOP_ENABLED'] = 'true'
-        with patch.object(index, 'DESKTOP_ID', 'offline-one'):
+        with self.targets('ecd-offline-one'):
             self.accept()
             def expire_after_notification(*args):
                 with self.store.connect() as conn:
@@ -173,7 +189,7 @@ class QueueTests(unittest.TestCase):
             with patch.object(self.store, 'record_step', side_effect=expire_after_notification):
                 self.assertEqual(self.run_worker()['status'], 'needs_review')
         self.assertEqual(self.rows()[0]['outcome']['status'], 'processing_deadline_exceeded')
-        self.eds.return_value.stop_desktops.assert_not_called()
+        self.eds.return_value.stop_desktops_with_options.assert_not_called()
 
     def test_unexpected_processing_error_is_persisted_without_exception_text(self):
         self.accept()
@@ -275,7 +291,7 @@ class QueueTests(unittest.TestCase):
     def test_arrival_during_processing_requires_a_fresh_run_and_competing_worker_is_busy(self):
         self.accept()
         started, release = Event(), Event()
-        def processing(*args):
+        def processing(*args, **kwargs):
             started.set()
             if not release.wait(timeout=5):
                 raise RuntimeError('test synchronization timed out')
@@ -352,38 +368,34 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(retry['disposition'], 'duplicate')
         self.assertEqual(self.run_worker()['status'], 'idle')
 
-    def test_combined_burst_and_late_v1_repeat_reconcile_without_duplicate_mutations(self):
-        os.environ.update(EDS_STOP_ENABLED='true', EDS_UNBIND_ENABLED='true')
+    def test_multi_target_stop_burst_and_late_repeat_reconcile_without_duplicate_mutations(self):
+        os.environ.update(EDS_STOP_ENABLED='true', EDS_UNBIND_ENABLED='false')
         desktops = {target: SimpleNamespace(desktop_id=target, desktop_name=target,
                      desktop_status='Running', end_user_ids=['offline-user'], management_flags=[])
-                    for target in ('offline-one', 'offline-two')}
+                    for target in ('ecd-offline-one', 'ecd-offline-two')}
         client = self.eds.return_value
-        client.describe_desktops.side_effect = lambda request: SimpleNamespace(
+        client.describe_desktops_with_options.side_effect = lambda request, options: SimpleNamespace(
             body=SimpleNamespace(desktops=[desktops[target] for target in request.desktop_id]))
-        def stop(request):
+        def stop(request, options):
             for target in request.desktop_id:
                 desktops[target].desktop_status = 'Stopped'
-        def unbind(request):
-            desktops[request.desktop_id].end_user_ids = []
-        client.stop_desktops.side_effect = stop
-        client.modify_entitlement.side_effect = unbind
-        with patch.object(index, 'DESKTOP_ID', 'offline-one'), \
-             patch.object(index, 'SECONDARY_DESKTOP_ID', 'offline-two'), \
+        client.stop_desktops_with_options.side_effect = stop
+        with self.targets('ecd-offline-one', 'ecd-offline-two'), \
              patch.object(eds_processing.time, 'sleep'):
             for _ in range(5):
                 self.accept()
             self.assertEqual(self.run_worker()['status'], 'succeeded')
             self.accept()  # No identity: must recheck, not falsely suppress a new incident.
             self.assertEqual(self.run_worker()['status'], 'succeeded')
-        self.assertEqual(client.stop_desktops.call_count, 2)
-        self.assertEqual(client.modify_entitlement.call_count, 2)
+        self.assertEqual(client.stop_desktops_with_options.call_count, 2)
+        client.modify_entitlement.assert_not_called()
         self.assertEqual(sum(row['status'] == 'coalesced' for row in self.rows()), 4)
 
     def test_second_migration_preserves_stage3_record_and_outcome(self):
         receipt = self.accept()
         migrations = Path(__file__).resolve().parents[1] / 'migrations'
         with self.store.connect() as conn:
-            conn.execute('DROP TABLE notification_attempts, event_notifications, event_steps, camera_events')
+            conn.execute('DROP TABLE archive_receipts, archive_events, notification_attempts, event_notifications, event_steps, camera_events')
             conn.execute((migrations / '001_event_queue.sql').read_text())
             conn.execute('''INSERT INTO camera_events(event_id, payload, action_policy, status, outcome)
                 VALUES (%s, %s::jsonb, %s::jsonb, 'needs_review', '{"status":"worker_interrupted"}')''',
@@ -406,18 +418,17 @@ class QueueTests(unittest.TestCase):
 
     def test_verified_result_commits_evidence_and_three_reports_even_if_already_done(self):
         self.configured_reports()
-        os.environ.update(EDS_STOP_ENABLED='true', EDS_UNBIND_ENABLED='true')
-        with patch.object(index, 'DESKTOP_ID', 'offline-one'), \
-             patch.object(index, 'SECONDARY_DESKTOP_ID', 'offline-two'):
+        os.environ.update(EDS_STOP_ENABLED='true', EDS_UNBIND_ENABLED='false')
+        with self.targets('ecd-offline-one', 'ecd-offline-two'):
             self.accept()
             self.accept()
-            self.eds.return_value.describe_desktops.return_value.body.desktops = [
+            self.eds.return_value.describe_desktops_with_options.return_value.body.desktops = [
                 SimpleNamespace(desktop_id=t, desktop_name=t, desktop_status='Stopped',
-                                end_user_ids=[], management_flags=[]) for t in ('offline-one', 'offline-two')]
+                                end_user_ids=[], management_flags=[]) for t in ('ecd-offline-one', 'ecd-offline-two')]
             self.assertEqual(self.run_worker()['status'], 'succeeded')
         result = self.rows()[0]['outcome']
         self.assertTrue(result['verification_recorded'])
-        self.assertEqual(set(result['observations']), {'offline-one', 'offline-two'})
+        self.assertEqual(set(result['observations']), {'ecd-offline-one', 'ecd-offline-two'})
         self.assertGreater(result['evidence_steps'], 0)
         reports = self.notification_rows()
         self.assertEqual(len(reports), 3)
@@ -506,13 +517,13 @@ class QueueTests(unittest.TestCase):
             if kind == 'action_intent':
                 raise RuntimeError('journal failure')
             return original(conn, row, kind, target, detail)
-        with patch.object(index, 'DESKTOP_ID', 'offline-one'), patch.object(self.store, 'record_step', side_effect=audit):
+        with self.targets('ecd-offline-one'), patch.object(self.store, 'record_step', side_effect=audit):
             self.accept()
-            self.eds.return_value.describe_desktops.return_value.body.desktops = [
-                SimpleNamespace(desktop_id='offline-one', desktop_status='Running')]
+            self.eds.return_value.describe_desktops_with_options.return_value.body.desktops = [
+                SimpleNamespace(desktop_id='ecd-offline-one', desktop_status='Running')]
             self.assertEqual(self.run_worker()['status'], 'needs_review')
-        self.eds.return_value.stop_desktops.assert_not_called()
-        self.assertEqual(self.rows()[0]['outcome']['observations']['offline-one']['state'], 'Running')
+        self.eds.return_value.stop_desktops_with_options.assert_not_called()
+        self.assertEqual(self.rows()[0]['outcome']['observations']['ecd-offline-one']['state'], 'Running')
 
     def test_notification_lock_prevents_concurrent_senders(self):
         self.accept()
@@ -554,14 +565,14 @@ class QueueTests(unittest.TestCase):
 
     def test_success_cannot_commit_without_durable_verification_journal(self):
         os.environ['EDS_STOP_ENABLED'] = 'true'
-        with patch.object(index, 'DESKTOP_ID', 'offline-one'):
+        with self.targets('ecd-offline-one'):
             self.accept()
             with self.store.connect() as conn:
                 conn.execute('SELECT pg_advisory_lock(%s)', (WORKER_LOCK,))
                 row = self.store.claim(conn)
                 with self.assertRaises(ValueError):
                     self.store.finish(conn, row, 'succeeded', dict(verified=True,
-                        observations={'offline-one': {'state': 'Stopped', 'observed_at': 'synthetic'}}))
+                        observations={'ecd-offline-one': {'state': 'Stopped', 'observed_at': 'synthetic'}}))
         self.assertEqual(self.rows()[0]['status'], 'processing')
         self.assertEqual(self.notification_rows(), [])
 

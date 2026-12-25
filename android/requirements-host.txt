@@ -1,0 +1,2 @@
+# Host-side visual guards only; never included in Function Compute packages.
+Pillow==13.0.0

@@ -1,0 +1,11 @@
+<!-- REVIEW ONLY. Do not apply until bucket/prefix, backup and retention gates pass.
+     Requires a never-versioned, private archive bucket; no existing pilot prefix is affected.
+     Lifecycle execution is asynchronous, not an exact 90-day deletion timer. -->
+<LifecycleConfiguration>
+  <Rule>
+    <ID>camsecevent-clips-90-days</ID>
+    <Prefix>archive/v1/</Prefix>
+    <Status>Disabled</Status>
+    <Expiration><Days>90</Days></Expiration>
+  </Rule>
+</LifecycleConfiguration>

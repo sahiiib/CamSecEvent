@@ -10,12 +10,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'function'))
 import dispatch
 import index
 import worker
+from target_policy import REGIONS
 
 
 class DispatchTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {}, clear=True))
         self.enterContext(patch('socket.socket', side_effect=AssertionError('Network prohibited')))
+        self.enterContext(patch.object(index, 'authenticate'))
         self.client = self.enterContext(patch.object(dispatch, 'Client'))
         self.enterContext(patch.object(worker, 'notify_once'))
         self.context = SimpleNamespace(credentials=SimpleNamespace(
@@ -55,7 +57,7 @@ class DispatchTests(unittest.TestCase):
         config = self.client.call_args.args[0]
         self.assertEqual(config.region_id, 'eu-central-1')
         self.assertEqual(config.endpoint, 'fcv3.eu-central-1.aliyuncs.com')
-        self.assertEqual(index.REGION, 'ap-southeast-1')
+        self.assertEqual(REGIONS, {'ap-southeast-1'})
 
     def test_invalid_region_never_constructs_client(self):
         os.environ.update(EVENT_WORKER_FUNCTION='offline-worker',
@@ -83,3 +85,17 @@ class DispatchTests(unittest.TestCase):
                 run.return_value = {'status': status}
                 worker.handler({'triggerTime': 'synthetic'}, self.context)
                 wake.assert_not_called()
+
+    def test_long_processing_defers_notifications_but_next_timer_drains(self):
+        with patch.object(worker, 'run_once', return_value={'status': 'needs_review', 'event_id': 'offline'}), \
+             patch.object(worker.EventStore, 'from_env'), patch.object(worker, 'wake_worker'), \
+             patch.object(worker, 'notify_once') as notify, \
+             patch.object(worker.time, 'monotonic', side_effect=[0, 125]):
+            worker.handler({'kind': 'drain'}, self.context)
+            notify.assert_not_called()
+        with patch.object(worker, 'run_once', return_value={'status': 'idle'}), \
+             patch.object(worker.EventStore, 'from_env'), \
+             patch.object(worker, 'notify_once') as notify, \
+             patch.object(worker.time, 'monotonic', side_effect=[0, 1]):
+            worker.handler({'triggerTime': 'synthetic'}, self.context)
+            notify.assert_called_once()

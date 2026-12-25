@@ -7,12 +7,14 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from eds_processing import confirmed
 from reporting import destinations, render_report
+from target_policy import snapshot, InvalidPolicy
+from execution_budget import BudgetExpired
 
 # All events currently operate on one configured target set. Serialize workers.
 WORKER_LOCK = 724390120031
 
 
-class WorkExpired(RuntimeError):
+class WorkExpired(BudgetExpired):
     pass
 
 
@@ -31,10 +33,24 @@ class EventStore:
                                connect_timeout=3,
                                options='-c statement_timeout=3000 -c lock_timeout=1000')
 
-    def accept(self, payload, policy):
+    def heartbeat(self, status):
+        with self.connect() as conn:
+            conn.execute("""INSERT INTO worker_heartbeat(name,last_seen,last_status)
+                VALUES ('worker',clock_timestamp(),%s) ON CONFLICT(name)
+                DO UPDATE SET last_seen=excluded.last_seen,last_status=excluded.last_status""", (status,))
+
+    def accept(self, payload, policy=None):
         source_id = payload.get('source_event_id') if payload.get('schema_version') == 2 else None
         with self.connect() as conn:
             with conn.transaction():
+                if policy is None:
+                    try:
+                        policy = snapshot(conn)
+                    except InvalidPolicy as error:
+                        # Archive the valid camera receipt even without usable
+                        # config; worker turns this into review, never fallback.
+                        policy = {'configuration_error': str(error), 'stop': False,
+                                  'unbind': False, 'targets': []}
                 row = conn.execute('''
                     INSERT INTO camera_events(event_id, payload, action_policy, source_event_id)
                     VALUES (%s, %s, %s, %s)
@@ -76,7 +92,8 @@ class EventStore:
                 finished_at=clock_timestamp(), outcome='{"status":"worker_interrupted"}', report_pending=true
                 WHERE status='processing' ''')
             conn.execute('''UPDATE camera_events SET status='expired',
-                finished_at=clock_timestamp(), outcome='{"status":"queue_deadline_exceeded"}', report_pending=true
+                finished_at=clock_timestamp(), outcome=jsonb_build_object('status', CASE WHEN deadline_at <= clock_timestamp()
+                    THEN 'queue_deadline_exceeded' ELSE 'queue_budget_exhausted' END), report_pending=true
                 WHERE status='pending' AND deadline_at <= clock_timestamp() + interval '10 seconds' ''')
             self.finalize_followers(conn)
             self.queue_reports(conn)
@@ -84,7 +101,7 @@ class EventStore:
                 attempt_id=%s, attempts=attempts+1, started_at=clock_timestamp()
                 WHERE event_id=(SELECT event_id FROM camera_events WHERE status='pending'
                     ORDER BY deadline_at, received_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING *''', (uuid4(),)).fetchone()
+                RETURNING *, extract(epoch FROM (deadline_at-clock_timestamp()))::float AS remaining_seconds''', (uuid4(),)).fetchone()
             if row is not None and row['payload'].get('event_type') == 'unknown_face_detected':
                 # Freeze at most 100 currently visible requests BEFORE any EDS work.
                 # Arrivals during processing remain pending for a fresh state check.
@@ -111,12 +128,14 @@ class EventStore:
             AND root.status IN ('succeeded', 'dry_run', 'needs_review', 'expired')''')
 
     def guard(self, conn, row):
-        owned = conn.execute('''SELECT 1 FROM camera_events WHERE event_id=%s
-            AND attempt_id=%s AND status='processing'
-            AND deadline_at > clock_timestamp() + interval '10 seconds' ''',
+        owned = conn.execute('''SELECT extract(epoch FROM (deadline_at-clock_timestamp()))::float AS remaining_seconds FROM camera_events WHERE event_id=%s
+            AND attempt_id=%s AND status='processing' ''',
             (row['event_id'], row['attempt_id'])).fetchone()
         if not owned:
-            raise WorkExpired('Work no longer actionable')
+            raise WorkExpired('work_ownership_lost')
+        if owned['remaining_seconds'] <= 10:
+            raise WorkExpired()
+        return owned['remaining_seconds']
 
     def finish(self, conn, row, status, outcome):
         with conn.transaction():
@@ -124,14 +143,25 @@ class EventStore:
             if status == 'succeeded' and (not outcome['verification_recorded'] or
                                           not confirmed(row['action_policy'], outcome)):
                 raise ValueError('Success requires durable verified EDS observations')
-            updated = conn.execute('''UPDATE camera_events SET status=%s, outcome=%s,
-                finished_at=clock_timestamp(), report_pending=true WHERE event_id=%s AND attempt_id=%s
-                AND status='processing' ''',
-                (status, Jsonb(outcome), row['event_id'], row['attempt_id'])).rowcount
-            if updated != 1:
+            # One database timestamp, sampled AFTER the ownership row lock.
+            # This avoids contradictory outcome/status at the exact deadline.
+            updated = conn.execute('''WITH owned AS MATERIALIZED (
+                SELECT event_id FROM camera_events WHERE event_id=%s AND attempt_id=%s
+                AND status='processing' FOR UPDATE),
+                tick AS MATERIALIZED (SELECT event_id, clock_timestamp() AS done FROM owned)
+                UPDATE camera_events e SET
+                status=CASE WHEN %s='succeeded' AND e.deadline_at<=tick.done THEN 'needs_review' ELSE %s END,
+                outcome=CASE WHEN %s='succeeded' AND e.deadline_at<=tick.done
+                    THEN %s::jsonb || '{"status":"result_deadline_exceeded","verified":false,"late_observation":true}'::jsonb
+                    ELSE %s::jsonb END,
+                finished_at=tick.done, report_pending=true FROM tick
+                WHERE e.event_id=tick.event_id RETURNING e.status''',
+                (row['event_id'], row['attempt_id'], status, status, status, Jsonb(outcome), Jsonb(outcome))).fetchone()
+            if updated is None:
                 raise RuntimeError('Worker no longer owns event')
             self.finalize_followers(conn)
             self.queue_reports(conn, row['event_id'])
+            return updated['status']
 
     def record_step(self, conn, row, kind, target, detail):
         inserted = conn.execute('''INSERT INTO event_steps(event_id, attempt_id, kind, target_id, detail)
@@ -156,7 +186,8 @@ class EventStore:
                 actions[(target, detail['kind'])] = detail
         outcome['observations'] = observations
         outcome['initial_observations'] = initial
-        outcome['actions'] = list(actions.values())
+        outcome['actions'] = [dict(a, status='uncertain', reason='action_result_missing')
+                              if a.get('status') == 'intent' else a for a in actions.values()]
         outcome['verification_recorded'] = bool(steps and steps[-1]['kind'] == 'verification_complete'
                                                 and steps[-1]['detail'].get('verified') is True)
         outcome.setdefault('verified', False)
@@ -165,6 +196,9 @@ class EventStore:
                        started_at=row['started_at'].isoformat() if row['started_at'] else None,
                        deadline_at=row['deadline_at'].isoformat(), evidence_steps=len(steps))
         if row['finished_at']:
+            outcome['finished_within_deadline'] = row['finished_at'] < row['deadline_at']
+            outcome['deadline_met'] = (row['finished_at'] < row['deadline_at'] and row['status'] == 'succeeded')
+            outcome['deadline_basis'] = 'server_receipt'
             outcome.update(finished_at=row['finished_at'].isoformat(),
                            receipt_to_finish_seconds=(row['finished_at'] - row['received_at']).total_seconds(),
                            processing_seconds=(row['finished_at'] - row['started_at']).total_seconds()

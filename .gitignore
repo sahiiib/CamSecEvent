@@ -12,3 +12,11 @@ __pycache__/
 *.private*
 *.dump
 *.tar.gz
+
+# Android private spool and unredacted archive manifests
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.event.json
+*.clip.json
+*.part

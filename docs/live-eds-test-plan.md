@@ -6,6 +6,8 @@ Future test assignment changes are authorized only for `ali` and `saheb`, but th
 
 ## Production target configuration requirement
 
+Update: [versioned target policies](versioned-target-policy.md) are implemented locally but not deployed. The primary/secondary limitation below describes the deployed historical release. New source blocks Unbind until its separate ordering gate is resolved.
+
 The owner requires updating the production target list without editing Function code. Current environment configuration avoids hardcoded IDs but supports only primary/secondary slots, and selection of the secondary is coupled to Unbind. This does not yet satisfy a general configurable list.
 
 Proposed design for later implementation: store a validated, versioned target policy in CamSecEvent's dedicated configuration storage, with an authorized administrative update path separate from the public webhook. Each policy has an explicit target list, EDS region, action flags and revision. Intake saves the resolved policy snapshot/revision with the event; worker checks the active revision before mutations and sends mismatches to review. Never silently retarget already queued work. Stop and Unbind apply to the explicitly selected list independently; adding a second Stop target must not require enabling Unbind.

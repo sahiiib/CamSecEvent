@@ -18,6 +18,7 @@ class DirectEventTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, {}, clear=True))
         importlib.reload(index)
         self.enterContext(patch('socket.socket', side_effect=AssertionError('Network prohibited')))
+        self.enterContext(patch.object(index, 'authenticate'))
         self.alerts = self.enterContext(patch.object(index, 'TelegramAlerts'))
         self.client = self.enterContext(patch.object(index, 'EcdClient'))
         self.store = self.enterContext(patch.object(index.EventStore, 'from_env')).return_value
@@ -128,7 +129,7 @@ class DirectEventTests(unittest.TestCase):
     def test_actions_enabled_still_only_persists(self):
         os.environ.update(EDS_STOP_ENABLED='true', EDS_UNBIND_ENABLED='true')
         self.assertEqual(self.invoke(self.envelope(self.payload))[0], 202)
-        self.assertTrue(self.store.accept.call_args.args[1]['stop'])
+        self.assertEqual(self.store.accept.call_args.args, (self.payload,))  # Policy is resolved by the store, never the caller.
         self.alerts.assert_not_called()
         self.client.assert_not_called()
 
